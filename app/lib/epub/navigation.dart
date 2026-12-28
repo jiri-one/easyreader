@@ -19,13 +19,13 @@ List<NavigationItem> readNav(String source) {
     html: true,
     open: (tag, attrs) {
       if (tag == 'nav') {
-        final types = (attrs['epub:type'] ?? attrs['type'] ?? '').split(' ');
+        final type = (attrs['epub:type'] ?? attrs['type'] ?? '').trim();
         final role = attrs['role'];
-        if (types.contains('toc') ||
+        if (type.split(whitespace).contains('toc') ||
             role == 'doc-toc' ||
             attrs['id'] == 'toc') {
           section = toc;
-        } else if (types.first.isEmpty && role == null && unmarked.isEmpty) {
+        } else if (type.isEmpty && role == null && unmarked.isEmpty) {
           section = unmarked;
         }
       } else if (section != null) {

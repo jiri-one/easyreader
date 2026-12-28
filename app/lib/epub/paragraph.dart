@@ -85,19 +85,11 @@ class Paragraph {
     _text.write(start == 0 ? source : source.substring(start));
   }
 
-  void lineBreak(InlineStyle style) {
+  void separator(String value, InlineStyle style) {
     _afterSpace = null;
     _pending = null;
     _use(style);
-    _text.write('\n');
-    _atStart = true;
-  }
-
-  void cellSeparator() {
-    _afterSpace = null;
-    _pending = null;
-    _use(const InlineStyle());
-    _text.write(' | ');
+    _text.write(value);
     _atStart = true;
   }
 

@@ -5,9 +5,8 @@ import 'model.dart';
 import 'navigation.dart';
 import 'zip.dart';
 
-final _space = RegExp(r'\s+');
 String _label(String text) =>
-    text.replaceAll('\u00ad', '').trim().replaceAll(_space, ' ');
+    text.replaceAll('\u00ad', '').trim().replaceAll(whitespace, ' ');
 
 class EpubPackage {
   EpubPackage(this.zip) {
@@ -90,7 +89,8 @@ class EpubPackage {
             final path = zip.resolve(opf, href);
             if (path == null) return;
             manifest[id] = path;
-            if (attrs['properties']?.split(_space).contains('nav') ?? false) {
+            if (attrs['properties']?.split(whitespace).contains('nav') ??
+                false) {
               _nav = path;
             }
             if (attrs['media-type'] == 'application/x-dtbncx+xml' ||

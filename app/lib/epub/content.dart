@@ -35,7 +35,7 @@ const _skip = {
 class _Frame extends Element {
   _Frame(super.tag, super.attributes, super.parent);
   late final Format format;
-  _Frame? plainChild;
+  _Frame? lastChild;
 }
 
 class ChapterReader {
@@ -73,6 +73,7 @@ class ChapterReader {
   void _loadStyles(String source) {
     final end = source.indexOf('</head>');
     if (end < 0 && !_styleTag.hasMatch(source)) return;
+    // String.contains would try the regex at every character.
     final head = end < 0 || _styleTag.allMatches(source, end).isNotEmpty
         ? source
         : source.substring(0, end);
@@ -109,6 +110,7 @@ class ChapterReader {
   }
 
   void _anchor(Attributes attrs) {
+    if (attrs.isEmpty) return;
     final id = attrs['id'] ?? attrs['xml:id'];
     final name = attrs['name'];
     if (id == null && name == null) return;
@@ -130,32 +132,31 @@ class ChapterReader {
       return;
     }
     final parent = _frames.lastOrNull;
-    final previous = parent?.plainChild;
-    final reuse = attrs.isEmpty && previous != null && previous.tag == tag;
-    final frame = reuse ? previous : _Frame(tag, attrs, parent);
-    final css = reuse ? const <String, String>{} : _css.match(frame);
-    if (_skip.contains(tag) ||
-        attrs.containsKey('hidden') ||
-        attrs['aria-hidden'] == 'true' ||
-        css['display'] == 'none' ||
-        css['visibility'] == 'hidden' ||
-        tag == 'svg') {
-      _anchor(attrs);
-      _svg =
-          tag == 'svg' &&
-          css['display'] != 'none' &&
-          css['visibility'] != 'hidden' &&
-          !attrs.containsKey('hidden') &&
-          attrs['aria-hidden'] != 'true';
-      _skipDepth = 1;
-      return;
-    }
-
-    if (!reuse) {
+    final cacheable =
+        attrs.isEmpty || attrs.length == 1 && attrs.containsKey('class');
+    var frame = cacheable ? parent?.lastChild : null;
+    Map<String, String> css = const {};
+    if (frame == null ||
+        frame.tag != tag ||
+        frame.attributes['class'] != attrs['class']) {
+      frame = _Frame(tag, attrs, parent);
+      css = _css.match(frame);
+      final hidden =
+          _skip.contains(tag) ||
+          attrs.containsKey('hidden') ||
+          attrs['aria-hidden'] == 'true' ||
+          css['display'] == 'none' ||
+          css['visibility'] == 'hidden';
+      if (hidden || tag == 'svg') {
+        _anchor(attrs);
+        _svg = !hidden;
+        _skipDepth = 1;
+        return;
+      }
       final href = tag == 'a' ? attrs['href'] ?? attrs['xlink:href'] : null;
       final link = href == null ? null : book.target(path, href.trim());
       frame.format = _formatter.resolve(frame, _current, css, link);
-      if (attrs.isEmpty) parent?.plainChild = frame;
+      if (cacheable) parent?.lastChild = frame;
     }
     final format = frame.format;
     if (format.isBlock) {
@@ -169,7 +170,7 @@ class ChapterReader {
     }
     _frames.add(frame);
     if (tag == 'td' || tag == 'th') {
-      if (_cells > 0) _paragraph.cellSeparator();
+      if (_cells > 0) _paragraph.separator(' | ', const InlineStyle());
       if (_cells >= 0) _cells++;
     }
     _anchor(attrs);
@@ -183,7 +184,7 @@ class ChapterReader {
       case 'hr':
         if (_cells < 0) _blocks.add(RuleBlock(_offset, _takeStyle()));
       case 'br':
-        _paragraph.lineBreak(format.inline);
+        _paragraph.separator('\n', format.inline);
       case 'img' || 'image':
         final image = _image(attrs, css);
         if (image != null) {
@@ -244,18 +245,21 @@ class ChapterReader {
 
   BlockStyle _takeStyle() {
     final base = _current.block;
-    final style = BlockStyle(
-      align: base.align,
-      indent: base.indent,
-      left: base.left,
-      right: base.right,
-      top: _top,
-      bottom: base.bottom,
-      marker: _marker,
-      breakBefore: _break,
-      keepWithNext: base.keepWithNext,
-      preformatted: base.preformatted,
-    );
+    final style =
+        _top == base.top && _break == base.breakBefore && _marker == null
+        ? base
+        : BlockStyle(
+            align: base.align,
+            indent: base.indent,
+            left: base.left,
+            right: base.right,
+            top: _top,
+            bottom: base.bottom,
+            marker: _marker,
+            breakBefore: _break,
+            keepWithNext: base.keepWithNext,
+            preformatted: base.preformatted,
+          );
     _top = 0;
     _marker = null;
     _break = false;

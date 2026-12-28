@@ -33,8 +33,8 @@ void main() {
         <dc:creator>Jan</dc:creator><dc:creator>Věra</dc:creator><dc:language>CS-cz</dc:language>''',
         resources: {
           'OPS/toc.ncx': _ncx,
-          'OPS/toc.xhtml': '''<nav epub:type="landmarks"><a href="text/Chapter%201.xhtml">Start</a></nav>
-          <nav epub:type="toc"><ol><li><a href="Text/Chapter%201.xhtml">A <span>book</span></a>
+          'OPS/toc.xhtml': '''<nav epub:type=" landmarks"><a href="text/Chapter%201.xhtml">Start</a></nav>
+          <nav epub:type="frontmatter\ttoc"><ol><li><a href="Text/Chapter%201.xhtml">A <span>book</span></a>
             <ol><li><a href="text/ch3.xhtml#t%C5%99i">III</a></li></ol></li></ol></nav>
           <nav epub:type="page-list"><a href="text/ch3.xhtml">3</a></nav>''',
           'OPS/Text/ch2.xhtml': 'Unused',

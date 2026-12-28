@@ -2,6 +2,8 @@ import 'entities.dart';
 
 typedef Attributes = Map<String, String>;
 
+final whitespace = RegExp(r'\s+');
+
 const _void = {
   'area',
   'base',
@@ -90,13 +92,12 @@ void scanMarkup(
   }
 
   void autoClose(String tag) {
-    if (stack.isNotEmpty &&
-        (stack.last == 'head' || stack.last == 'title') &&
-        blockTags.contains(tag)) {
-      final head = stack.lastIndexOf('head');
-      pop(head == -1 ? stack.length - 1 : head);
-    }
+    if (stack.isEmpty) return;
     if (blockTags.contains(tag)) {
+      if (stack.last == 'head' || stack.last == 'title') {
+        final head = stack.lastIndexOf('head');
+        pop(head == -1 ? stack.length - 1 : head);
+      }
       for (var i = stack.length - 1; i >= 0; i--) {
         final parent = stack[i];
         if (parent == 'p') {

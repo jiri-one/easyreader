@@ -1,6 +1,5 @@
 import 'markup.dart';
 
-final _space = RegExp(r'\s+');
 final _comments = RegExp(r'/\*.*?\*/|<!\[CDATA\[|\]\]>|<!--|-->', dotAll: true);
 final _brace = RegExp(r'[{}]');
 final _supports = RegExp(r'^@supports\s*\(\s*([-a-z]+)\s*:\s*([^()]+)\)$');
@@ -19,7 +18,7 @@ class Element {
     final names = attributes['class'];
     if (names == null) return const [];
     for (var i = 0; i < names.length; i++) {
-      if (names.codeUnitAt(i) <= 32) return names.split(_space);
+      if (names.codeUnitAt(i) <= 32) return names.split(whitespace);
     }
     return [names];
   }
@@ -128,7 +127,7 @@ Map<String, String> _declarations(String source) {
     final important = value.contains('!') && _important.hasMatch(value);
     final clean = important ? value.replaceFirst(_important, '').trim() : value;
     if (name == 'margin') {
-      final parts = clean.split(_space);
+      final parts = clean.split(whitespace);
       if (parts.length > 4) continue;
       for (var i = 0; i < 4; i++) {
         final index = i == 3 && parts.length == 3 ? 1 : i % parts.length;
@@ -197,7 +196,7 @@ class StyleSheet {
     if (source.isEmpty) return;
     final selectors = <_Selector>[];
     var priority = 0;
-    for (final part in source.split(_space)) {
+    for (final part in source.split(whitespace)) {
       final selector = _Selector.parse(part);
       if (selector == null) return;
       selectors.add(selector);

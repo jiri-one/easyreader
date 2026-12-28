@@ -60,6 +60,19 @@ void main() {
     ]);
   });
 
+  test('sibling classes and their parents determine inherited styles', () {
+    final blocks = openBook('''<style>
+    .a {font-weight:bold} .b {font-style:italic} div .a {display:none}
+    </style><body><p class="a">A</p><p class="a">A</p><p class="b">B</p>
+    <p>plain</p><div><p class="a">hidden</p></div></body>''').chapter(0).blocks;
+    expect(blocks.cast<TextBlock>().map((b) => b.runs.single.style), const [
+      InlineStyle(bold: true),
+      InlineStyle(bold: true),
+      InlineStyle(italic: true),
+      InlineStyle(),
+    ]);
+  });
+
   test('paragraphs without a style of their own are indented', () {
     final blocks = openBook('''<body><p>plain</p>
     <p style="text-indent:0">flush</p><p style="margin:1em 0">spaced</p>
