@@ -14,8 +14,7 @@ import 'fakes.dart';
 
 Future<void> paint(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump();
-  await tester.pump();
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -42,14 +41,14 @@ void main() {
       expect(c.page, r.pages.last);
       expect(r.store.last!.position, BookPosition.start);
       await paint(tester);
-      expect(r.store.last!.position, const BookPosition(0, 1000));
+      expect(r.store.last!.position, r.book.second);
       expect(r.store.last!.progress, closeTo(1 / 3, 1e-8));
       await c.turn(1);
       await paint(tester);
       await c.turn(1);
       expect(c.position, const BookPosition(1, 0));
       await c.turn(-1);
-      expect(c.position, const BookPosition(0, 2000));
+      expect(c.position, r.book.third);
       await c.end();
       await c.turn(1);
       await paint(tester);
@@ -66,24 +65,32 @@ void main() {
       final c = r.controller;
       await c.layout(normal);
       await paint(tester);
-      await c.jump(const LinkTarget(1, 'here'));
-      expect(c.page!.start, 1000);
-      expect(c.position, const BookPosition(1, 1400));
+      await c.jump(const LinkTarget(1, 'anchor'));
+      final original = c.page!.start;
+      expect(original, greaterThan(0));
+      expect(c.position, const BookPosition(1, 120));
       await c.layout(
-        PageStyle(family: normal.family, fontSize: 30, size: normal.size),
+        PageStyle(
+          family: normal.family,
+          fontSize: 30,
+          hyphenate: false,
+          size: normal.size,
+        ),
       );
-      expect(c.page!.start, 1200);
-      expect(c.position, const BookPosition(1, 1400));
+      expect(c.page!.start, isNot(original));
+      expect(c.page!.start, lessThanOrEqualTo(c.position.offset));
+      expect(c.page!.end, greaterThan(c.position.offset));
+      expect(c.position, const BookPosition(1, 120));
       await c.layout(normal);
-      expect(c.page!.start, 1000);
+      expect(c.page!.start, original);
       await c.jumpToPage(3);
-      expect(c.position, const BookPosition(0, 2000));
+      expect(c.position, r.book.third);
       await c.jumpToPercent(100);
       expect(c.position, const BookPosition(2, 0));
       await c.back();
-      expect(c.position, const BookPosition(0, 2000));
+      expect(c.position, r.book.third);
       await c.back();
-      expect(c.position, const BookPosition(1, 1400));
+      expect(c.position, const BookPosition(1, 120));
       await c.back();
       expect(c.position, BookPosition.start);
       expect(c.canGoBack, false);
@@ -102,7 +109,7 @@ void main() {
     r.controller.dispose();
     final moved = r.controller = r.create(path: 'new/book.epub');
     await moved.layout(normal);
-    expect(moved.position, const BookPosition(1, 1400));
+    expect(moved.position, const BookPosition(1, 120));
     expect(moved.pageNumber, 5);
     expect(moved.counted, true);
     await paint(tester);
@@ -125,7 +132,7 @@ void main() {
     expect(c.counted, false);
     expect(c.pageCount, 10);
     final index = c.index! as TestIndex;
-    index.extra = 100;
+    index.estimate = 100;
     index.notifyListeners();
     expect(c.pageCount, 10);
     await c.end();
@@ -189,7 +196,7 @@ void main() {
     expect(c.book, isNull);
     expect(r.book.closed, 1);
     expect(r.pages.every((page) => page.disposed), isTrue);
-    expect(r.store.last!.position, const BookPosition(0, 1000));
+    expect(r.store.last!.position, r.book.second);
     c.dispose();
     r.controller = r.create();
     expect(r.book.closed, 1);

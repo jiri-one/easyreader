@@ -79,6 +79,7 @@ class Screen {
         language: locale,
       ),
     );
+    await tester.pump();
     await tester.pumpAndSettle();
   }
 }
@@ -166,11 +167,15 @@ void main() {
   );
 
   testWidgets(
-    'a held word is inverted and looked up at 350 ms, only release shows the panel',
+    'holding near a word inverts it at 350 ms and shows results on release',
     (tester) async {
       final s = Screen(TestReader());
       await s.show(tester);
-      final g = await tester.startGesture(s.point(0, 9));
+      await tester.longPressAt(right);
+      expect(s.dict.lookups, isEmpty);
+      expect(s.number, 1);
+      final gap = s.point(9, 10) - const Offset(2, 0);
+      final g = await tester.startGesture(gap);
       await tester.pump(const Duration(milliseconds: 349));
       expect(s.dict.lookups, isEmpty);
       await tester.pump(const Duration(milliseconds: 1));
@@ -460,6 +465,7 @@ void main() {
       ..showPages = false
       ..showPercent = false
       ..margin = 0;
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(StatusLine), findsNothing);
     expect(s.page.paginator.style.size, viewport);

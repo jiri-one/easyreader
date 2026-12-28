@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
@@ -11,11 +11,13 @@ import 'package:easyreader/layout/page_style.dart';
 import 'package:easyreader/library/book_store.dart';
 import 'package:easyreader/reader/reader_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../layout/book.dart' as layout;
 
 const normal = PageStyle(
   family: 'Literata',
   fontSize: 24,
+  hyphenate: false,
   size: Size(600, 800),
 );
 
@@ -25,6 +27,7 @@ class TestReader {
     String? language = 'cs-CZ',
     String? bookLanguage = 'en',
   }) : book = TestBook(text, language, bookLanguage) {
+    settings.hyphenate = false;
     addTearDown(() {
       controller.dispose();
       settings.dispose();
@@ -55,141 +58,87 @@ class TestReader {
     store: store,
     dataDirectory: directory.path,
     makePaginator: (book, style) => TestPaginator(this, style),
-    makeIndex: (paginator, {saved}) =>
-        TestIndex(paginator as TestPaginator, saved),
+    makeIndex: (paginator, {saved}) => TestIndex(this, paginator, saved),
   );
 }
 
-class TestBook extends Fake implements Book {
-  TestBook(this.text, this.textLanguage, this.language);
-  String text;
-  String? textLanguage;
-  @override
-  String? language;
+class TestBook extends layout.TestBook {
+  TestBook(String text, String? language, String? bookLanguage)
+    : super([
+        (layout.Blocks()
+              ..add(text, language: language)
+              ..add('second', style: const BlockStyle(breakBefore: true))
+              ..add('third', style: const BlockStyle(breakBefore: true)))
+            .chapter,
+        Chapter(
+          blocks: (layout.Blocks()..add('row\n' * 43)).list,
+          anchors: const {'anchor': 120},
+        ),
+        (layout.Blocks()..add('end')).chapter,
+      ], language: bookLanguage);
+
+  BookPosition get second => BookPosition(0, chapters.first.blocks[1].start);
+  BookPosition get third => BookPosition(0, chapters.first.blocks[2].start);
   @override
   String title = 'The evening train';
   @override
   String id = 'book-id';
-  @override
-  int get chapterCount => lengths.length;
-  final lengths = [3000, 2000, 1000];
   int closed = 0;
   @override
   void close() => closed++;
 }
 
-class TestPaginator implements Paginator {
-  TestPaginator(this.reader, this.style) {
-    starts = [
-      for (int chapter = 0; chapter < book.chapterCount; chapter++)
-        for (int offset = 0; offset < book.lengths[chapter]; offset += step)
-          BookPosition(chapter, offset),
-    ];
-  }
+class TestPaginator extends Paginator {
+  TestPaginator(this.reader, PageStyle style) : super(reader.book, style);
   final TestReader reader;
-  @override
-  TestBook get book => reader.book;
-  @override
-  final PageStyle style;
-  late final List<BookPosition> starts;
-  int get step => style.fontSize <= 27 ? 1000 : 600;
-  bool disposed = false;
 
-  @override
-  BookPosition pageStart(BookPosition position) =>
-      starts.lastWhere((p) => p.compareTo(position) <= 0);
   @override
   Future<BookPosition> pageStartAsync(BookPosition position) async {
     await reader.beforeLayout?.call(position);
-    return disposed ? BookPosition.start : pageStart(position);
+    return super.pageStartAsync(position);
   }
 
   @override
   PageLayout page(BookPosition start) {
-    expectSync(disposed, isFalse);
-    expectSync(starts, contains(start));
-    final result = TestPage(this, start.chapter, start.offset);
+    final result = TestPage(this, super.page(start));
     reader.pages.add(result);
     return result;
   }
 
-  int _number(PageLayout page) =>
-      starts.indexOf(BookPosition(page.chapter, page.start));
   @override
-  BookPosition? next(PageLayout page) =>
-      starts.elementAtOrNull(_number(page) + 1);
-  @override
-  BookPosition? previous(PageLayout page) {
-    final n = _number(page);
-    return n == 0 ? null : starts[n - 1];
-  }
-
-  @override
-  BookPosition resolve(LinkTarget target) =>
-      BookPosition(target.chapter, target.anchor == null ? 0 : 1400);
-  @override
-  void dispose() => disposed = true;
+  BookPosition? next(PageLayout page) => super.next((page as TestPage).layout);
 }
 
-class TestIndex extends ChangeNotifier implements PageIndex {
-  TestIndex(this.paginator, Uint8List? saved) {
-    if (saved != null && saved.single == 42) complete = true;
-  }
-  final TestPaginator paginator;
+class TestIndex extends PageIndex {
+  TestIndex(this.reader, Paginator paginator, Uint8List? saved)
+    : super(paginator, saved: saved);
+  final TestReader reader;
+  int estimate = 10;
   @override
-  bool complete = false;
-  int extra = 4;
-  @override
-  int get count => paginator.starts.length + (complete ? 0 : extra);
-  @override
-  int numberOf(BookPosition position) =>
-      paginator.starts.indexOf(paginator.pageStart(position)) + 1;
-  @override
-  BookPosition? startOf(int number) =>
-      complete ? paginator.starts.elementAtOrNull(number - 1) : null;
+  int get count => complete ? super.count : estimate;
   @override
   Future<void> build() async {
-    paginator.reader.builds++;
-    await paginator.reader.counting?.future;
-    if (paginator.disposed) return;
-    complete = true;
-    notifyListeners();
+    reader.builds++;
+    await reader.counting?.future;
+    await super.build();
   }
-
-  @override
-  Uint8List save() => Uint8List.fromList([42]);
 }
 
 class TestPage extends Fake implements PageLayout {
-  TestPage(this.paginator, this.chapter, this.start);
+  TestPage(this.paginator, this.layout);
   final TestPaginator paginator;
-  @override
-  final int chapter;
-  @override
-  final int start;
-  @override
-  int get end => min(paginator.book.lengths[chapter], start + paginator.step);
-  @override
-  Future<void>? get images => null;
+  final PageLayout layout;
   bool disposed = false;
   int paints = 0;
   TextRange? selection;
-  String get source => paginator.book.text;
-  TextPainter? _painter;
-  TextPainter get painter => _painter ??= TextPainter(
-    text: TextSpan(
-      text: source,
-      style: TextStyle(
-        fontFamily: paginator.style.family,
-        fontSize: paginator.style.fontSize,
-        height: paginator.style.lineHeight,
-        color: Colors.black,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-    textAlign: TextAlign.justify,
-  )..layout(maxWidth: paginator.style.size.width);
-
+  @override
+  int get chapter => layout.chapter;
+  @override
+  int get start => layout.start;
+  @override
+  int get end => layout.end;
+  @override
+  Future<void>? get images => layout.images;
   @override
   void paint(
     Canvas canvas, {
@@ -199,53 +148,25 @@ class TestPage extends Fake implements PageLayout {
     expectSync(disposed, isFalse);
     paints++;
     this.selection = selection;
-    painter.paint(canvas, Offset.zero);
-    if (selection.isValid) {
-      for (final box in boxes(selection)) {
-        canvas.drawRect(
-          box,
-          Paint()
-            ..color = Colors.white
-            ..blendMode = BlendMode.difference,
-        );
-      }
-    }
+    layout.paint(canvas, selection: selection, origin: origin);
   }
 
   @override
-  List<Rect> boxes(TextRange range) => painter
-      .getBoxesForSelection(
-        TextSelection(
-          baseOffset: range.start - start,
-          extentOffset: range.end - start,
-        ),
-      )
-      .map((box) => box.toRect())
-      .toList();
-
+  List<Rect> boxes(TextRange range) => layout.boxes(range);
   @override
-  TextRange? wordAt(Offset point, {double slop = 0}) {
-    if (point.dy > painter.height + slop) return null;
-    final offset = painter
-        .getPositionForOffset(point)
-        .offset
-        .clamp(0, source.length - 1);
-    final word = painter.getWordBoundary(TextPosition(offset: offset));
-    return TextRange(start: start + word.start, end: start + word.end);
-  }
-
+  TextRange? wordAt(Offset point, {double slop = 0}) =>
+      layout.wordAt(point, slop: slop);
   @override
   LinkTarget? linkAt(Offset point, {double slop = 0}) =>
       paginator.reader.link ? const LinkTarget(1, 'anchor') : null;
   @override
-  String text(TextRange range) =>
-      source.substring(range.start - start, range.end - start);
+  String text(TextRange range) => layout.text(range);
   @override
-  String? languageAt(int offset) => paginator.book.textLanguage;
+  String? languageAt(int offset) => layout.languageAt(offset);
   @override
   void dispose() {
     expectSync(disposed, isFalse);
     disposed = true;
-    _painter?.dispose();
+    layout.dispose();
   }
 }
