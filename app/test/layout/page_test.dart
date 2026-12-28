@@ -154,9 +154,16 @@ void main() {
       );
     final page = open(pages(b, language: 'cs'));
     expect(page.wordAt(const Offset(15, 15)), isNull);
+    expect(page.wordAt(const Offset(14, 15), slop: 16), range(4, 5));
+    expect(page.wordAt(const Offset(16, 15), slop: 16), range(6, 11));
+    expect(page.wordAt(const Offset(50, 36), slop: 16), range(6, 11));
+    expect(page.wordAt(const Offset(50, 37), slop: 16), isNull);
     expect(page.wordAt(const Offset(15, 5)), range(0, 3));
     expect(page.wordAt(const Offset(50, 15)), range(6, 11));
-    expect(page.wordAt(const Offset(400, 200), nearest: true), range(6, 11));
+    expect(
+      page.wordAt(const Offset(400, 200), slop: double.infinity),
+      range(6, 11),
+    );
     expect(page.linkAt(const Offset(40, 15)), link);
     expect(page.linkAt(const Offset(75, 15)), isNull);
     expect(page.linkAt(const Offset(75, 15), slop: 6), link);

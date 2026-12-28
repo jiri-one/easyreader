@@ -322,7 +322,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   bool _hold(Offset point) {
     final page = _reader.page;
     if (page == null || _menu || _hint) return false;
-    final range = page.wordAt(_local(point));
+    final range = page.wordAt(_local(point), slop: 16);
     if (range == null || page.text(range).trim().isEmpty) return false;
     setState(() {
       _clearSelection();
@@ -405,6 +405,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                             page,
                             selection?.range ?? TextRange.empty,
                             _reader.imagesReady,
+                            _margin,
                           ),
                         ),
                       ),
@@ -473,18 +474,20 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 }
 
 class _BookPainter extends CustomPainter {
-  const _BookPainter(this.page, this.selection, this.imagesReady);
+  const _BookPainter(this.page, this.selection, this.imagesReady, this.margin);
   final PageLayout page;
   final TextRange selection;
   final bool imagesReady;
+  final double margin;
 
   @override
   void paint(Canvas canvas, Size size) =>
-      page.paint(canvas, selection: selection);
+      page.paint(canvas, selection: selection, origin: Offset(margin, margin));
 
   @override
   bool shouldRepaint(_BookPainter oldDelegate) =>
       oldDelegate.page != page ||
+      oldDelegate.margin != margin ||
       oldDelegate.selection != selection ||
       oldDelegate.imagesReady != imagesReady;
 }

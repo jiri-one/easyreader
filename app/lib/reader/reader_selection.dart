@@ -29,7 +29,7 @@ class ReaderSelection {
 
   bool extend(Offset point) {
     if (released) return false;
-    final word = page.wordAt(point, nearest: true);
+    final word = page.wordAt(point, slop: double.infinity);
     if (word == null) return false;
     final next = TextRange(
       start: min(word.start, anchor.start),

@@ -191,7 +191,11 @@ class TestPage extends Fake implements PageLayout {
   )..layout(maxWidth: paginator.style.size.width);
 
   @override
-  void paint(Canvas canvas, {TextRange selection = TextRange.empty}) {
+  void paint(
+    Canvas canvas, {
+    TextRange selection = TextRange.empty,
+    Offset origin = Offset.zero,
+  }) {
     expectSync(disposed, isFalse);
     paints++;
     this.selection = selection;
@@ -220,8 +224,8 @@ class TestPage extends Fake implements PageLayout {
       .toList();
 
   @override
-  TextRange? wordAt(Offset point, {bool nearest = false}) {
-    if (!nearest && point.dy > painter.height) return null;
+  TextRange? wordAt(Offset point, {double slop = 0}) {
+    if (point.dy > painter.height + slop) return null;
     final offset = painter
         .getPositionForOffset(point)
         .offset

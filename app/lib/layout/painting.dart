@@ -281,7 +281,11 @@ class PageLayout {
               .then((_) {});
   }
 
-  void paint(Canvas canvas, {TextRange selection = TextRange.empty}) {
+  void paint(
+    Canvas canvas, {
+    TextRange selection = TextRange.empty,
+    Offset origin = Offset.zero,
+  }) {
     canvas.save();
     canvas.clipRect(Offset.zero & _style.size);
     canvas.drawColor(_white, BlendMode.src);
@@ -306,33 +310,44 @@ class PageLayout {
       }
     }
     if (selection.isValid && !selection.isCollapsed) {
+      // Fractional edges can leave a diagonal seam in the inverted area.
+      final scale = PlatformDispatcher.instance.views.first.devicePixelRatio;
+      double snap(double edge, double offset) =>
+          ((edge + offset) * scale).round() / scale - offset;
       final invert = Paint()
         ..color = _white
         ..blendMode = BlendMode.difference
         ..isAntiAlias = false;
       for (final rect in boxes(selection)) {
-        canvas.drawRect(rect, invert);
+        canvas.drawRect(
+          Rect.fromLTRB(
+            snap(rect.left, origin.dx),
+            snap(rect.top, origin.dy),
+            snap(rect.right, origin.dx),
+            snap(rect.bottom, origin.dy),
+          ),
+          invert,
+        );
       }
     }
     canvas.restore();
   }
 
-  TextRange? wordAt(Offset point, {bool nearest = false}) {
+  TextRange? wordAt(Offset point, {double slop = 0}) {
     TextRange? best;
-    var distance = double.infinity;
+    var distance = slop * slop;
     for (final item in _items) {
       if (item.line == null) continue;
       final top = item.top;
       final bottom = top + item.line!.height;
-      if (!nearest && (point.dy < top || point.dy >= bottom)) continue;
+      if (point.dy < top - slop || point.dy > bottom + slop) continue;
       for (final (rect, word) in item._words) {
         if (rect.contains(point)) return word;
-        if (nearest) {
-          final delta = _distance(rect, point);
-          if (delta < distance) {
-            distance = delta;
-            best = word;
-          }
+        if (slop == 0) continue;
+        final delta = _distance(rect, point);
+        if (delta <= distance) {
+          distance = delta;
+          best = word;
         }
       }
     }
