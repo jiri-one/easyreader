@@ -19,6 +19,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get appTitle => 'EasyReader';
 
   @override
+  String get back => 'Zpět';
+
+  @override
   String get bookBroken => 'Tuhle knihu nejde otevřít.';
 
   @override
@@ -58,10 +61,19 @@ class AppLocalizationsCs extends AppLocalizations {
   String get finished => 'přečteno';
 
   @override
+  String get folderMissing => 'Tato složka už neexistuje.';
+
+  @override
+  String get folderUnreadable => 'Tuto složku nejde přečíst.';
+
+  @override
   String get font => 'Písmo';
 
   @override
   String get fontSize => 'Velikost';
+
+  @override
+  String get fontUnavailable => 'Toto písmo nejde načíst.';
 
   @override
   String get fontWeight => 'Tloušťka';
@@ -83,13 +95,40 @@ class AppLocalizationsCs extends AppLocalizations {
   String get justify => 'Zarovnat do bloku';
 
   @override
+  String get licenses => 'Licence';
+
+  @override
   String get lineSpacing => 'Řádkování';
+
+  @override
+  String get loading => 'Načítám…';
 
   @override
   String get machineTranslation => 'Strojový překlad';
 
   @override
   String get margins => 'Okraje';
+
+  @override
+  String get maximizeWindow => 'Maximalizovat nebo obnovit okno';
+
+  @override
+  String get minimizeWindow => 'Minimalizovat okno';
+
+  @override
+  String get modelMissing => 'Model chybí';
+
+  @override
+  String get modelReady => 'Model je stažený';
+
+  @override
+  String get nextPage => 'Další stránka';
+
+  @override
+  String get noContents => 'Tato kniha nemá obsah.';
+
+  @override
+  String get noSubfolders => 'Nejsou tu žádné podsložky.';
 
   @override
   String get notFound => 'Slovník k tomuto slovu nic nemá.';
@@ -107,6 +146,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get percent => 'Procenta';
 
   @override
+  String get previousPage => 'Předchozí stránka';
+
+  @override
+  String get retry => 'Zkusit znovu';
+
+  @override
   String get sample =>
       'Večerní vlak měl zase zpoždění. Zavřela knihu, podívala se z okna a přemýšlela, jak daleko ta cesta může vést.';
 
@@ -121,6 +166,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get translationFailed => 'Překlad se nepovedl.';
+
+  @override
+  String get translator => 'Překlad textu';
 
   @override
   String get translatorMissing => 'Překladač textů ještě není stažený.';

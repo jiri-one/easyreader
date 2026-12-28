@@ -19,6 +19,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'EasyReader';
 
   @override
+  String get back => 'Back';
+
+  @override
   String get bookBroken => 'This book cannot be opened.';
 
   @override
@@ -58,10 +61,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finished => 'finished';
 
   @override
+  String get folderMissing => 'This folder no longer exists.';
+
+  @override
+  String get folderUnreadable => 'This folder cannot be read.';
+
+  @override
   String get font => 'Font';
 
   @override
   String get fontSize => 'Size';
+
+  @override
+  String get fontUnavailable => 'This font cannot be loaded.';
 
   @override
   String get fontWeight => 'Weight';
@@ -83,13 +95,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get justify => 'Justify text';
 
   @override
+  String get licenses => 'Licences';
+
+  @override
   String get lineSpacing => 'Line spacing';
+
+  @override
+  String get loading => 'Loading…';
 
   @override
   String get machineTranslation => 'Machine translation';
 
   @override
   String get margins => 'Margins';
+
+  @override
+  String get maximizeWindow => 'Maximise or restore the window';
+
+  @override
+  String get minimizeWindow => 'Minimise the window';
+
+  @override
+  String get modelMissing => 'Model missing';
+
+  @override
+  String get modelReady => 'Model installed';
+
+  @override
+  String get nextPage => 'Next page';
+
+  @override
+  String get noContents => 'This book has no table of contents.';
+
+  @override
+  String get noSubfolders => 'There are no subfolders here.';
 
   @override
   String get notFound => 'The dictionary has nothing for this word.';
@@ -107,6 +146,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get percent => 'Percent';
 
   @override
+  String get previousPage => 'Previous page';
+
+  @override
+  String get retry => 'Try again';
+
+  @override
   String get sample =>
       'The evening train was late again. She closed the book, looked out of the window and wondered how far the road could lead.';
 
@@ -121,6 +166,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get translationFailed => 'The translation failed.';
+
+  @override
+  String get translator => 'Text translation';
 
   @override
   String get translatorMissing => 'The text translator is not downloaded yet.';

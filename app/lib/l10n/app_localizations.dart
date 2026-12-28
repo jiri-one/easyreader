@@ -113,6 +113,12 @@ abstract class AppLocalizations {
   /// **'EasyReader'**
   String get appTitle;
 
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
   /// No description provided for @bookBroken.
   ///
   /// In en, this message translates to:
@@ -185,6 +191,18 @@ abstract class AppLocalizations {
   /// **'finished'**
   String get finished;
 
+  /// No description provided for @folderMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder no longer exists.'**
+  String get folderMissing;
+
+  /// No description provided for @folderUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder cannot be read.'**
+  String get folderUnreadable;
+
   /// No description provided for @font.
   ///
   /// In en, this message translates to:
@@ -196,6 +214,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Size'**
   String get fontSize;
+
+  /// No description provided for @fontUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This font cannot be loaded.'**
+  String get fontUnavailable;
 
   /// No description provided for @fontWeight.
   ///
@@ -233,11 +257,23 @@ abstract class AppLocalizations {
   /// **'Justify text'**
   String get justify;
 
+  /// No description provided for @licenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get licenses;
+
   /// No description provided for @lineSpacing.
   ///
   /// In en, this message translates to:
   /// **'Line spacing'**
   String get lineSpacing;
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get loading;
 
   /// No description provided for @machineTranslation.
   ///
@@ -250,6 +286,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Margins'**
   String get margins;
+
+  /// No description provided for @maximizeWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximise or restore the window'**
+  String get maximizeWindow;
+
+  /// No description provided for @minimizeWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise the window'**
+  String get minimizeWindow;
+
+  /// No description provided for @modelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Model missing'**
+  String get modelMissing;
+
+  /// No description provided for @modelReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Model installed'**
+  String get modelReady;
+
+  /// No description provided for @nextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get nextPage;
+
+  /// No description provided for @noContents.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no table of contents.'**
+  String get noContents;
+
+  /// No description provided for @noSubfolders.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no subfolders here.'**
+  String get noSubfolders;
 
   /// No description provided for @notFound.
   ///
@@ -281,6 +359,18 @@ abstract class AppLocalizations {
   /// **'Percent'**
   String get percent;
 
+  /// No description provided for @previousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get previousPage;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retry;
+
   /// No description provided for @sample.
   ///
   /// In en, this message translates to:
@@ -310,6 +400,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The translation failed.'**
   String get translationFailed;
+
+  /// No description provided for @translator.
+  ///
+  /// In en, this message translates to:
+  /// **'Text translation'**
+  String get translator;
 
   /// No description provided for @translatorMissing.
   ///
