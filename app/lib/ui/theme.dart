@@ -77,8 +77,9 @@ ThemeData einkTheme() {
   );
 }
 
-Route<T> instantRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
-  transitionDuration: Duration.zero,
-  reverseTransitionDuration: Duration.zero,
-  pageBuilder: (context, _, _) => builder(context),
-);
+PageRouteBuilder<T> instantRoute<T>(WidgetBuilder builder) =>
+    PageRouteBuilder<T>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, _, _) => builder(context),
+    );

@@ -1,0 +1,165 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'core/settings.dart';
+import 'epub/epub.dart';
+import 'epub/model.dart';
+import 'l10n/app_localizations.dart';
+import 'library/book_store.dart';
+import 'library/folder_page.dart';
+import 'platform/host.dart';
+import 'reader/contents_page.dart';
+import 'reader/reader_controller.dart';
+import 'reader/reader_page.dart';
+import 'settings/fonts.dart';
+import 'settings/settings_page.dart';
+import 'translate/easydict.dart';
+import 'ui/theme.dart';
+
+class EasyReaderApp extends StatefulWidget {
+  const EasyReaderApp({
+    super.key,
+    required this.host,
+    required this.folders,
+    required this.settings,
+    required this.store,
+    required this.fonts,
+    required this.easyDict,
+    this.initialBook,
+  });
+
+  final Host host;
+  final HostFolders folders;
+  final Settings settings;
+  final BookStore store;
+  final Fonts fonts;
+  final EasyDict easyDict;
+  final String? initialBook;
+
+  @override
+  State<EasyReaderApp> createState() => _EasyReaderAppState();
+}
+
+class _EasyReaderAppState extends State<EasyReaderApp> {
+  final _key = GlobalKey<NavigatorState>();
+  NavigatorState get _navigator => _key.currentState!;
+  ReaderController? _initial;
+
+  String get _root =>
+      Platform.isAndroid ? Directory(widget.folders.books).parent.path : '/';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialBook case final path?) _initial = _controller(path);
+    widget.host.onOpenBook((path) {
+      if (!mounted) return;
+      _navigator.popUntil((route) => route.isFirst);
+      if (_initial != null) {
+        _replaceInitial(_controller(path));
+      } else {
+        _openBook(path);
+      }
+    });
+  }
+
+  ReaderController _controller(String path) => ReaderController(
+    path: path,
+    openBook: EpubBook.open,
+    settings: widget.settings,
+    store: widget.store,
+    dataDirectory: widget.folders.data,
+  );
+
+  void _replaceInitial(ReaderController? next) {
+    final old = _initial;
+    setState(() => _initial = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+  }
+
+  Future<void> _openBook(String path) async {
+    final controller = _controller(path);
+    final route = instantRoute<void>(
+      (_) => _reader(controller, () => _navigator.pop()),
+    );
+    await _navigator.push<void>(route);
+    await route.completed;
+    controller.dispose();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _settings() async {
+    final before = widget.settings.libraryFolder;
+    await _navigator.push<void>(
+      instantRoute(
+        (_) => SettingsPage(
+          settings: widget.settings,
+          fonts: widget.fonts,
+          easyDict: widget.easyDict,
+          host: widget.host,
+          defaultFolder: widget.folders.books,
+          root: _root,
+        ),
+      ),
+    );
+    if (mounted && widget.settings.libraryFolder != before) setState(() {});
+  }
+
+  Future<void> _contents(ReaderController reader) async {
+    final book = reader.book;
+    if (book == null) return;
+    final target = await _navigator.push<LinkTarget>(
+      instantRoute(
+        (_) => ListenableBuilder(
+          listenable: reader,
+          builder: (_, _) => ContentsPage(
+            entries: book.toc,
+            position: reader.position,
+            pageOf: reader.pageOf,
+            currentPage: reader.pageNumber,
+          ),
+        ),
+      ),
+    );
+    if (target != null) await reader.jump(target);
+  }
+
+  Widget _reader(ReaderController controller, VoidCallback back) => ReaderPage(
+    controller: controller,
+    onBooks: back,
+    onContents: _contents,
+    onSettings: _settings,
+    host: widget.host,
+    easyDict: widget.easyDict,
+  );
+
+  @override
+  void dispose() {
+    _initial?.dispose();
+    widget.easyDict.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'EasyReader',
+    navigatorKey: _key,
+    debugShowCheckedModeBanner: false,
+    theme: einkTheme(),
+    themeAnimationDuration: Duration.zero,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: _initial != null
+        ? _reader(_initial!, () => _replaceInitial(null))
+        : FolderPage(
+            initialFolder:
+                widget.settings.libraryFolder ?? widget.folders.books,
+            root: _root,
+            host: widget.host,
+            store: widget.store,
+            onOpenBook: _openBook,
+            onSettings: _settings,
+          ),
+  );
+}
