@@ -92,6 +92,7 @@ class Advances {
   int get bytes => _keys.lengthInBytes + _widths.lengthInBytes;
 
   static int _id(int code) => switch (code) {
+    >= 32 && < 0x85 => code,
     < 32 || >= 0x2100 || 0x85 || 0x200b || 0x2028 || 0x2029 => 0,
     0xa0 => 32,
     _ => code,
@@ -122,6 +123,7 @@ class Advances {
     }
   }
 
+  @pragma('vm:prefer-inline')
   int _preceding(String text, int start, int i) {
     if (i == start) return 0;
     final previous = text.codeUnitAt(i - 1);
@@ -143,6 +145,7 @@ class Advances {
     return _id(previous);
   }
 
+  @pragma('vm:prefer-inline')
   double advance(String text, int start, int i, int end) {
     final code = text.codeUnitAt(i);
     final id = _id(code);

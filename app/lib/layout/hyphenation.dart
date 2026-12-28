@@ -31,7 +31,9 @@ class Hyphenator {
   final Uint32List _offsets;
   final _exceptions = <String, Uint8List>{};
   final _cache = <String, List<int>>{};
-  int _longest = 0;
+  late final _prefixes = Uint8List(_offsets.length);
+  static const _prefix = 1;
+  static const _pattern = 2;
 
   static Future<Hyphenator> load(String language) async {
     final text = await rootBundle.loadString(
@@ -66,16 +68,15 @@ class Hyphenator {
     for (i++; i < _patterns.length;) {
       final start = i;
       var hash = 0;
-      var length = 0;
       while (i < _patterns.length) {
         final c = _patterns.codeUnitAt(i++);
         if (c == 10) break;
         if (c < 48 || c > 57) {
           hash = (hash * 37 + c) & mask;
-          length++;
+          if (_prefixes[hash] == 0) _prefixes[hash] = _prefix;
         }
       }
-      if (length > _longest) _longest = length;
+      _prefixes[hash] = _pattern;
       while (_offsets[hash] != 0) {
         hash = (hash + 1) & mask;
       }
@@ -89,12 +90,25 @@ class Hyphenator {
 
   static final _letters = RegExp(r'^\p{L}+$', unicode: true);
 
+  static bool _canHyphenate(String word) {
+    var lower = false;
+    for (var i = 0; i < word.length; i++) {
+      final c = word.codeUnitAt(i);
+      if (c >= 97 && c <= 122) {
+        lower = true;
+      } else if (c < 65 || c > 90) {
+        return _letters.hasMatch(word) && word != word.toUpperCase();
+      }
+    }
+    return lower;
+  }
+
   List<int> breaks(String word) {
     if (word.length < 5 || word.length > 64) return const [];
     final known = _cache[word];
     if (known != null) return known;
     if (_cache.length >= 2048) _cache.clear();
-    if (!_letters.hasMatch(word) || word == word.toUpperCase()) {
+    if (!_canHyphenate(word)) {
       return _cache[word] = const [];
     }
     final lower = word.toLowerCase();
@@ -108,10 +122,13 @@ class Hyphenator {
   Uint8List _score(String word) {
     final scores = Uint8List(word.length + 1);
     final mask = _offsets.length - 1;
-    for (var i = 0; i < word.length; i++) {
+    for (var i = 0; i < word.length - _right; i++) {
       var hash = 0;
-      for (var j = i; j < word.length && j < i + _longest; j++) {
+      for (var j = i; j < word.length; j++) {
         hash = (hash * 37 + word.codeUnitAt(j)) & mask;
+        final kind = _prefixes[hash];
+        if (kind == 0) break;
+        if (kind == _prefix) continue;
         var slot = hash;
         while (_offsets[slot] != 0) {
           final start = _offsets[slot];

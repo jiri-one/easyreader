@@ -15,6 +15,8 @@ const _opening = '([{«„“‘「『（【';
 const _quotes = '"\'«»„“”‚‘’「」『』';
 const _shortWords = 'ksvzouaiKSVZOUAI';
 
+bool _asciiLetter(int c) => (c | 32) >= 97 && (c | 32) <= 122;
+
 class _Span {
   _Span(TextBlock block, this.start, int limit) {
     final runs = block.runs;
@@ -150,10 +152,15 @@ class _Flow {
 
   bool _keep(int i, int start) {
     final text = block.text;
-    if (_opening.contains(text[i - 1]) || _closing.contains(text[i + 1])) {
+    if (!_asciiLetter(text.codeUnitAt(i - 1)) &&
+            _opening.contains(text[i - 1]) ||
+        !_asciiLetter(text.codeUnitAt(i + 1)) &&
+            _closing.contains(text[i + 1])) {
       return true;
     }
-    if (!keepShort || !_shortWords.contains(text[i - 1])) return false;
+    if (!keepShort) return false;
+    if (i > start + 1 && _asciiLetter(text.codeUnitAt(i - 2))) return false;
+    if (!_shortWords.contains(text[i - 1])) return false;
     return i == start + 1 ||
         _gap(text.codeUnitAt(i - 2)) ||
         _opening.contains(text[i - 2]);
@@ -252,7 +259,20 @@ class _Flow {
         w = table.whole('\u2003');
       } else {
         if ((i == word || i == span.start) && !blank && !_cjk(c)) {
-          end = _complexEnd(text, i, span.end);
+          final (until, complex) = _wordEnd(text, i, span.end);
+          if (complex) {
+            end = until;
+          } else {
+            while (i + 1 < until) {
+              final advance = span.advance(table, i);
+              if (used + advance > limit + 0.001) break;
+              last = i++;
+              beforeLast = used;
+              used += advance;
+              height = h;
+            }
+            end = i + 1;
+          }
         }
         w = end > i + 1
             ? table.whole(span.slice(i, end))
@@ -286,7 +306,7 @@ class _Flow {
       beforeLast = used;
       used += w;
       height = h;
-      previous = c;
+      previous = text.codeUnitAt(i);
       i = end;
       if (blank) word = i;
       if (space && block.style.preformatted) {
@@ -343,12 +363,16 @@ class _Flow {
   }
 }
 
-int _complexEnd(String text, int start, int end) {
+(int, bool) _wordEnd(String text, int start, int end) {
   var complex = false;
   var i = start;
   final limit = min(start + 256, end);
   while (i < limit) {
     final c = text.codeUnitAt(i);
+    if (_asciiLetter(c)) {
+      i++;
+      continue;
+    }
     if (_gap(c) || _newLine(c) || _dash(c) || _cjk(c) || c == 0xfffc) break;
     if (c >= 0x300 && c < 0x370 ||
         c >= 0x590 && c < 0x1e00 ||
@@ -358,9 +382,9 @@ int _complexEnd(String text, int start, int end) {
     }
     i++;
   }
-  if (!complex) return start + 1;
+  if (!complex) return (i, false);
   if (i < end && text.codeUnitAt(i) & 0xfc00 == 0xdc00) i++;
-  return i;
+  return (i, true);
 }
 
 String _fitCluster(Advances table, String text, double limit) {

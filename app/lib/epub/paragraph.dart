@@ -26,6 +26,7 @@ class Paragraph {
   int get length => _isImage ? 1 : _text.length + 1;
 
   int get blankLines {
+    if (_source.length == _visible.length) return isBlank ? 1 : 0;
     final rest = _source.substring(_visible.length);
     return '\n'.allMatches(rest).length +
         (rest.endsWith('\n') ? 0 : 1) -
@@ -71,35 +72,49 @@ class Paragraph {
       _atStart = source.endsWith('\n') || source.endsWith('\r');
       return;
     }
-    var i = 0;
-    while (i < source.length && _space(source.codeUnitAt(i))) {
+    plain(source, 0, style);
+  }
+
+  int plain(String source, int from, InlineStyle style, {bool markup = false}) {
+    var i = from;
+    final n = source.length;
+    while (i < n && _space(source.codeUnitAt(i))) {
       i++;
     }
-    if (i > 0) space(style);
-    if (i == source.length) return;
+    if (i > from) space(style);
+    if (i == n || markup && _special(source.codeUnitAt(i))) return i;
     _flushSpace();
     _use(style);
     _atStart = false;
     var start = i;
-    while (i < source.length) {
+    while (i < n) {
       final c = source.codeUnitAt(i++);
-      if (c > 32 || !_space(c)) continue;
-      if (c == 32 && i < source.length && !_space(source.codeUnitAt(i))) {
-        continue;
+      if (c > 60 && c != 0xad) continue;
+      if (markup && _special(c)) {
+        i--;
+        break;
+      }
+      if (!_space(c)) continue;
+      if (c == 32 && i < n) {
+        final next = source.codeUnitAt(i);
+        if (!_space(next) && (!markup || !_special(next))) continue;
       }
       _text.write(source.substring(start, i - 1));
-      while (i < source.length && _space(source.codeUnitAt(i))) {
+      while (i < n && _space(source.codeUnitAt(i))) {
         i++;
       }
-      if (i == source.length) {
+      if (i == n || markup && _special(source.codeUnitAt(i))) {
         _pending = style;
-        return;
+        return i;
       }
       _text.write(' ');
       start = i;
     }
-    _text.write(start == 0 ? source : source.substring(start));
+    _text.write(source.substring(start, i));
+    return i;
   }
+
+  bool _special(int code) => code == 60 || code == 38 || code == 0xad;
 
   void separator(String value, InlineStyle style) {
     _afterSpace = null;
@@ -122,11 +137,11 @@ class Paragraph {
       return ImageBlock(offset, style, _images![0]!, link: _current!.link);
     }
     final end = _visible.length;
-    _runs.add(TextRun(_text.length, _current!));
-    final last = _runs.indexWhere((run) => run.end >= end);
-    _runs
-      ..length = last + 1
-      ..[last] = TextRun(end, _runs[last].style);
+    var last = _current!;
+    while (_runs.isNotEmpty && _runs.last.end >= end) {
+      last = _runs.removeLast().style;
+    }
+    _runs.add(TextRun(end, last));
     return TextBlock(
       offset,
       style,

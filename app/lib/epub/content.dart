@@ -55,6 +55,8 @@ class ChapterReader {
   final _lists = <ListMarker>[];
   late final _rows = <int>[];
   late var _paragraph = Paragraph(_anchors);
+  var _remainingLinks = 0;
+  var _hasRawText = false;
   var _skipDepth = 0;
   var _cells = -1;
   var _top = 0.0;
@@ -71,19 +73,38 @@ class ChapterReader {
 
   Chapter read() {
     final source = book.document(path);
-    _loadStyles(source);
-    scanMarkup(source, html: true, open: _open, close: _close, text: _text);
+    final end = source.indexOf('</head>');
+    if (end < 0) {
+      if (_styleTag.hasMatch(source)) _loadStyles(source);
+    } else {
+      _loadStyles(source.substring(0, end));
+    }
+    final result = _parse(source);
+    // Styles below the head can also change the text above them.
+    if (end >= 0 &&
+        (_remainingLinks != 0 || _hasRawText) &&
+        _styleTag.allMatches(source, end).isNotEmpty) {
+      final reader = ChapterReader(book, path, _sheets);
+      reader._loadStyles(source);
+      return reader._parse(source);
+    }
+    return result;
+  }
+
+  Chapter _parse(String source) {
+    scanMarkup(
+      source,
+      html: true,
+      open: _open,
+      close: _close,
+      text: _text,
+      readText: _readText,
+    );
     _flush();
     return Chapter(blocks: _blocks, anchors: _anchors);
   }
 
-  void _loadStyles(String source) {
-    final end = source.indexOf('</head>');
-    if (end < 0 && !_styleTag.hasMatch(source)) return;
-    // String.contains would try the regex at every character.
-    final head = end < 0 || _styleTag.allMatches(source, end).isNotEmpty
-        ? source
-        : source.substring(0, end);
+  void _loadStyles(String head) {
     var style = false;
     scanMarkup(
       head,
@@ -91,6 +112,7 @@ class ChapterReader {
       open: (tag, attrs) {
         style = tag == 'style';
         if (tag != 'link') return;
+        _remainingLinks++;
         final href = attrs['href'];
         if (href == null ||
             (attrs['rel']?.toLowerCase() != 'stylesheet' &&
@@ -126,6 +148,8 @@ class ChapterReader {
   }
 
   void _open(String tag, Attributes attrs) {
+    if (tag == 'link') _remainingLinks--;
+    if (tag == 'style' || tag == 'script') _hasRawText = true;
     if (_skipDepth > 0) {
       _anchor(attrs);
       if (_svg && _svgSkip == 0) {
@@ -247,6 +271,11 @@ class ChapterReader {
     if (tag == 'ol' || tag == 'ul') _lists.removeLast();
     if (tag == 'li') _marker = null;
     _frames.removeLast();
+  }
+
+  int _readText(String source, int start) {
+    if (_skipDepth > 0 || _current.block.preformatted) return start;
+    return _paragraph.plain(source, start, _current.inline, markup: true);
   }
 
   void _text(String text) {

@@ -90,6 +90,7 @@ void scanMarkup(
   required void Function(String tag, Attributes attributes) open,
   void Function(String tag)? close,
   void Function(String text)? text,
+  int Function(String source, int start)? readText,
   bool html = false,
 }) {
   final stack = <String>[];
@@ -142,15 +143,17 @@ void scanMarkup(
   final n = source.length;
   var pos = 0;
   while (pos < n) {
-    final lt = source.indexOf('<', pos);
-    if (lt < 0) {
-      if (text != null) text(decodeEntities(source.substring(pos)));
-      break;
+    if (source.codeUnitAt(pos) != 60) {
+      if (readText != null) pos = readText(source, pos);
+      if (pos == n) break;
+      if (source.codeUnitAt(pos) != 60) {
+        final next = source.indexOf('<', pos);
+        text?.call(decodeEntities(source.substring(pos, next < 0 ? n : next)));
+        if (next < 0) break;
+        pos = next;
+      }
     }
-    if (lt > pos && text != null) {
-      text(decodeEntities(source.substring(pos, lt)));
-    }
-    pos = lt + 1;
+    final lt = pos++;
     if (pos < n && source.codeUnitAt(pos) == 33) {
       if (source.startsWith('!--', pos)) {
         final end = source.indexOf('-->', pos + 3);

@@ -4,6 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fixture.dart';
 
 void main() {
+  test('styles below the head apply to earlier paragraphs', () {
+    for (final tag in [
+      '<link rel="stylesheet" href="../a.css"/>',
+      '<STYLE>p {font-weight:bold}</STYLE>',
+    ]) {
+      final book = openBook(
+        '<head><link rel="icon" href="icon"/></head><body><p>First</p>$tag</body>',
+        resources: {'OPS/a.css': 'p {font-weight:bold}'},
+      );
+      final block = book.chapter(0).blocks.single as TextBlock;
+      expect(block.runs.single.style.bold, isTrue);
+    }
+  });
+
   test('cascade orders selectors across linked, embedded and inline rules', () {
     final book = openBook(
       '''<html><head><link rel="stylesheet" href="../a.css"/>
