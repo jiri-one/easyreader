@@ -205,7 +205,10 @@ TextSpan _body(
       for (final entry in group.entries) {
         grouped.putIfAbsent(entry.labels.join(', '), () => []).add(entry);
       }
-      if (lookup.groups.length > 1 && grouped.isNotEmpty) {
+      if (lookup.groups.length > 1 &&
+          grouped.isNotEmpty &&
+          (children.isNotEmpty ||
+              group.headword.toLowerCase() != t.source.toLowerCase())) {
         children.add(
           TextSpan(
             text: '${children.isEmpty ? '' : '\n'}${group.headword}',

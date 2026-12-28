@@ -1,25 +1,20 @@
 import 'dart:async';
 
-import 'package:easyreader/l10n/app_localizations.dart';
 import 'package:easyreader/translate/easydict.dart';
 import 'package:easyreader/translate/translation.dart';
 import 'package:easyreader/translate/translation_panel.dart';
-import 'package:easyreader/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/test_app.dart';
 import 'fake_dictionary.dart';
 
 const empty = Lookup(text: 'whispered', from: 'en', to: 'cs');
 
 Future<void> show(WidgetTester tester, Translation translation) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: einkTheme(),
-      locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
+    testApp(
+      Scaffold(
         body: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
@@ -56,6 +51,29 @@ void main() {
     await tester.tap(find.byIcon(Icons.open_in_new));
     expect(dict.openedWords, ['whispered']);
     expect(dict.translations, isEmpty);
+  });
+
+  testWidgets('a first headword matching the title appears only once', (
+    tester,
+  ) async {
+    final dict = FakeDictionary()
+      ..answer = const Lookup(
+        text: 'burden',
+        from: 'en',
+        to: 'cs',
+        groups: [
+          LookupGroup('burden', [LookupEntry('břemeno')]),
+          LookupGroup('burdened', [LookupEntry('zatížený')]),
+        ],
+      );
+    final t = Translation(dict, 'burden', single: true, from: 'en');
+    addTearDown(t.dispose);
+    await show(tester, t);
+    expect(find.text('burden', findRichText: true), findsOneWidget);
+    expect(
+      find.text('břemeno\nburdened\nzatížený', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an unknown word uses the translator and shows the label', (
