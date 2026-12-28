@@ -32,6 +32,11 @@ class Host {
 
   Future<void> toggleFullScreen() => _channel.invokeMethod('toggleFullScreen');
 
+  Future<void> moveWindow() => _channel.invokeMethod('moveWindow');
+  Future<void> minimizeWindow() => _channel.invokeMethod('minimizeWindow');
+  Future<void> maximizeWindow() => _channel.invokeMethod('maximizeWindow');
+  Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
+
   /// The book that another app or the command line asked for. Asked once at
   /// the start; later requests come to [onOpenBook].
   Future<String?> initialBook() => _channel.invokeMethod('initialBook');
