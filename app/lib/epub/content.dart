@@ -7,7 +7,6 @@ import 'markup.dart';
 import 'model.dart';
 import 'package.dart';
 import 'paragraph.dart';
-import 'zip.dart';
 
 final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
 
@@ -90,7 +89,7 @@ class ChapterReader {
                 attrs['type'] != 'text/css')) {
           return;
         }
-        final sheet = book.zip.find(resolvePath(path, href));
+        final sheet = book.zip.resolve(path, href);
         if (sheet == null) return;
         try {
           _css.sheets.add(
@@ -200,7 +199,7 @@ class ChapterReader {
   InlineImage? _image(Attributes attrs, Map<String, String> css) {
     final href = attrs['src'] ?? attrs['xlink:href'] ?? attrs['href'];
     if (href == null || href.isEmpty || href.startsWith('#')) return null;
-    final file = book.zip.find(resolvePath(path, href.split('#').first.trim()));
+    final file = book.zip.resolve(path, href.trim());
     if (file == null) return null;
     return InlineImage(
       file,

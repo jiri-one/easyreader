@@ -33,6 +33,7 @@ class EpubBook implements Book {
 
   final EpubPackage _package;
   final _sheets = <String, StyleSheet>{};
+  final _sizes = <String, (int, int)?>{};
   EpubArchive get _zip => _package.zip;
 
   @override
@@ -68,28 +69,29 @@ class EpubBook implements Book {
     }
   }
 
-  @override
-  Uint8List? resource(String path) {
+  T? _resource<T>(String path, T? Function(String) read) {
     final name = _zip.find(path);
     if (name == null) return null;
     try {
-      return _zip.read(name);
+      return read(name);
     } on Exception {
       return null;
     }
   }
 
   @override
-  (int, int)? imageSize(String path) {
-    final name = _zip.find(path);
-    if (name == null) return null;
-    try {
-      return imageSizeOf(_zip, name);
-    } on Exception {
-      return null;
-    }
-  }
+  Uint8List? resource(String path) => _resource(path, _zip.read);
 
   @override
-  void close() => _zip.close();
+  (int, int)? imageSize(String path) => _resource(
+    path,
+    (name) => _sizes.putIfAbsent(name, () => imageSizeOf(_zip, name)),
+  );
+
+  @override
+  void close() {
+    _sizes.clear();
+    _sheets.clear();
+    _zip.close();
+  }
 }

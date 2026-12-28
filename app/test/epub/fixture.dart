@@ -5,11 +5,7 @@ import 'dart:typed_data';
 import 'package:easyreader/epub/epub.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Buffer {
-  final _bytes = BytesBuilder();
-  int get length => _bytes.length;
-  void add(List<int> data) => _bytes.add(data);
-  Uint8List toBytes() => _bytes.toBytes();
+extension on BytesBuilder {
   void word(int value) => add([value, value >> 8]);
   void long(int value) => add([value, value >> 8, value >> 16, value >> 24]);
 }
@@ -25,8 +21,8 @@ File archive(
 }) {
   final temp = Directory.systemTemp.createTempSync('easyreader');
   addTearDown(() => temp.deleteSync(recursive: true));
-  final local = _Buffer();
-  final directory = _Buffer();
+  final local = BytesBuilder();
+  final directory = BytesBuilder();
   final flags =
       (cp437 ? 0 : 0x800) | (descriptor ? 8 : 0) | (encrypted ? 1 : 0);
   for (final entry in files.entries) {
@@ -78,7 +74,7 @@ File archive(
         ..long(raw.length);
     }
   }
-  final bytes = _Buffer()
+  final bytes = BytesBuilder()
     ..add(utf8.encode(prefix))
     ..add(local.toBytes())
     ..add(directory.toBytes())
@@ -90,7 +86,7 @@ File archive(
     ..long(local.length)
     ..word(utf8.encode(comment).length)
     ..add(utf8.encode(comment));
-  return File('${temp.path}/book.epub')..writeAsBytesSync(bytes.toBytes());
+  return File('${temp.path}/book.epub')..writeAsBytesSync(bytes.takeBytes());
 }
 
 EpubBook openBook(

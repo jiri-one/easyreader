@@ -23,7 +23,7 @@ class EpubPackage {
         if (name != 'rootfile') return;
         final path = attrs['full-path'];
         if (path == null) return;
-        final candidate = zip.find(resolvePath('', path));
+        final candidate = zip.resolve('', path);
         if (attrs['media-type'] == 'application/oebps-package+xml' ||
             path.toLowerCase().endsWith('.opf')) {
           opf ??= candidate;
@@ -87,7 +87,7 @@ class EpubPackage {
             final id = attrs['id'];
             final href = attrs['href'];
             if (id == null || href == null) return;
-            final path = zip.find(resolvePath(opf, href.split('#').first));
+            final path = zip.resolve(opf, href);
             if (path == null) return;
             manifest[id] = path;
             if (attrs['properties']?.split(_space).contains('nav') ?? false) {
@@ -125,10 +125,8 @@ class EpubPackage {
       },
     );
     if (authors.isNotEmpty) author = authors.join(', ');
-    _nav ??=
-        zip.find(resolvePath(opf, 'nav.xhtml')) ??
-        zip.find(resolvePath(opf, 'toc.xhtml'));
-    _ncx = manifest[tocId] ?? _ncx ?? zip.find(resolvePath(opf, 'toc.ncx'));
+    _nav ??= zip.resolve(opf, 'nav.xhtml') ?? zip.resolve(opf, 'toc.xhtml');
+    _ncx = manifest[tocId] ?? _ncx ?? zip.resolve(opf, 'toc.ncx');
     final linear = <String>{};
     final all = <String>[];
     for (final (ref, include) in spine) {
@@ -167,7 +165,7 @@ class EpubPackage {
       }
       for (final match in href.allMatches(xml)) {
         final url = decodeEntities(match[1] ?? match[2] ?? match[3]!).trim();
-        final path = zip.find(resolvePath(base, url.split('#').first));
+        final path = zip.resolve(base, url);
         if (path != null && remaining.remove(path)) {
           included.add(path);
           queue.add(path);
@@ -178,11 +176,9 @@ class EpubPackage {
   }
 
   LinkTarget? target(String base, String href) {
-    final hash = href.indexOf('#');
-    final file = hash < 0 ? href : href.substring(0, hash);
-    final path = file.isEmpty ? base : zip.find(resolvePath(base, file));
-    final index = _indices[path];
+    final index = _indices[zip.resolve(base, href)];
     if (index == null) return null;
+    final hash = href.indexOf('#');
     final fragment = hash < 0 || hash == href.length - 1
         ? null
         : unescapePath(href.substring(hash + 1));

@@ -27,30 +27,6 @@ String unescapePath(String path) {
   });
 }
 
-String? resolvePath(String base, String href) {
-  final query = href.indexOf('?');
-  if (query >= 0) href = href.substring(0, query);
-  if (href.isEmpty) return base;
-  if (href.startsWith('//') || href.contains(':')) return null;
-  final path = unescapePath(href).replaceAll('\\', '/');
-  final prefix = path.startsWith('/')
-      ? ''
-      : base.substring(0, base.lastIndexOf('/') + 1);
-  if (!path.contains('/') ||
-      !path.contains('./') && !path.startsWith('/') && !path.contains('//')) {
-    return prefix + path;
-  }
-  final parts = <String>[];
-  for (final part in (prefix + path).split('/')) {
-    if (part == '..') {
-      if (parts.isNotEmpty) parts.removeLast();
-    } else if (part != '.' && part.isNotEmpty) {
-      parts.add(part);
-    }
-  }
-  return parts.join('/');
-}
-
 class _Entry {
   _Entry(this.offset, this.method, this.compressed, this.size);
 
@@ -98,9 +74,35 @@ class EpubArchive {
     _closed = true;
   }
 
-  String? find(String? path) {
-    if (path == null || _entries.containsKey(path)) return path;
+  String? find(String path) {
+    if (_entries.containsKey(path)) return path;
     return _aliases[unescapePath(path).toLowerCase()];
+  }
+
+  String? resolve(String base, String href) {
+    final hash = href.indexOf('#');
+    if (hash >= 0) href = href.substring(0, hash);
+    final query = href.indexOf('?');
+    if (query >= 0) href = href.substring(0, query);
+    if (href.isEmpty) return find(base);
+    if (href.startsWith('//') || href.contains(':')) return null;
+    final path = unescapePath(href).replaceAll('\\', '/');
+    final prefix = path.startsWith('/')
+        ? ''
+        : base.substring(0, base.lastIndexOf('/') + 1);
+    if (!path.contains('/') ||
+        !path.contains('./') && !path.startsWith('/') && !path.contains('//')) {
+      return find(prefix + path);
+    }
+    final parts = <String>[];
+    for (final part in (prefix + path).split('/')) {
+      if (part == '..') {
+        if (parts.isNotEmpty) parts.removeLast();
+      } else if (part != '.' && part.isNotEmpty) {
+        parts.add(part);
+      }
+    }
+    return find(parts.join('/'));
   }
 
   int size(String path) => _entries[path]!.size;
@@ -183,6 +185,7 @@ class EpubArchive {
   Uint8List read(String path, {int? limit}) {
     final entry = _entries[path];
     if (entry == null || entry.offset + 30 > _directory) throw _broken;
+    if (limit == 0) return Uint8List(0);
     final length = limit == null ? entry.size : min(entry.size, limit);
     if (length > 64 << 20) throw const EpubException('ZIP entry is too large');
     final header = ByteData.sublistView(_read(entry.offset, 30));
