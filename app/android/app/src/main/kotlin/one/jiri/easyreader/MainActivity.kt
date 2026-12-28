@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.Surface
 import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -163,11 +164,17 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val key = when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> KeyEvent.KEYCODE_PAGE_UP
-            KeyEvent.KEYCODE_VOLUME_DOWN -> KeyEvent.KEYCODE_PAGE_DOWN
+        val next = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_PAGE_UP -> false
+            KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> true
             else -> return super.dispatchKeyEvent(event)
         }
+        // The Leaf2 firmware already reverses the keys it injects.
+        val flip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && event.deviceId >= 0 &&
+            window.decorView.display?.rotation == Surface.ROTATION_180 &&
+            event.device?.let { !it.isVirtual && !it.isExternal } == true
+        val key = if (next != flip) KeyEvent.KEYCODE_PAGE_DOWN else KeyEvent.KEYCODE_PAGE_UP
+        if (key == event.keyCode) return super.dispatchKeyEvent(event)
         super.dispatchKeyEvent(KeyEvent(
             event.downTime, event.eventTime, event.action, key, event.repeatCount,
             event.metaState, event.deviceId, 0, event.flags, event.source
