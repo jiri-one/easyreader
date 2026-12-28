@@ -265,7 +265,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     if (_keys.handle(event)) return KeyEventResult.handled;
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.goBack) {
+    if (key == LogicalKeyboardKey.escape) {
       _back();
     } else if (key == LogicalKeyboardKey.f11 &&
         defaultTargetPlatform == TargetPlatform.linux) {

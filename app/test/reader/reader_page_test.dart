@@ -491,6 +491,12 @@ void main() {
       expect(s.contents, 1);
       await tester.tapAt(strip);
       await tester.pump();
+      // An unhandled Back key comes again as a request to leave the route.
+      final handled = await tester.sendKeyEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.escape,
+      );
+      expect(handled, isFalse);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(ReaderMenu), findsNothing);
