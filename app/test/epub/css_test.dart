@@ -67,7 +67,7 @@ void main() {
     <ul><li><p>item</p></li></ul><div>div</div>
     <div style="text-align:center"><p>centered</p></div></body>''',
     ).chapter(0).blocks;
-    expect(blocks.map((b) => b.style.indent), [1.2, 0, 0, 0, 0, 0]);
+    expect(blocks.map((b) => b.style.indent), [1.2, 0, 0, 0, 0, 0, 0]);
   });
 
   test('bounded margins and page breaks survive nested blocks', () {

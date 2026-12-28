@@ -176,17 +176,24 @@ class Formatter {
         ? 0.0
         : length('margin-left', quote || tag == 'dd' ? 1.5 : 0);
     final right = outer ? 0.0 : length('margin-right', quote ? 1.5 : 0);
-    final spaced =
-        css.containsKey('text-indent') ||
-        css.containsKey('margin-top') ||
-        css.containsKey('margin-bottom');
+    final align = switch (css['text-align'] ??
+        attrs['align']?.toLowerCase() ??
+        tag) {
+      'center' => BlockAlign.center,
+      'right' || 'end' => BlockAlign.end,
+      'left' ||
+      'start' ||
+      'justify' => heading == null ? null : BlockAlign.start,
+      _ => inherited.align ?? (heading == null ? null : BlockAlign.start),
+    };
     // Paragraphs without any style of the book would run into each other.
     final plain =
         tag == 'p' &&
-        !spaced &&
+        align == null &&
         inherited.indent == 0 &&
-        inherited.align == null &&
-        element.parent?.tag != 'li';
+        element.parent?.tag != 'li' &&
+        !css.containsKey('margin-top') &&
+        !css.containsKey('margin-bottom');
     final indent = length('text-indent', plain ? 1.2 : inherited.indent);
     final after = css['break-after'];
     return Format(
@@ -195,16 +202,7 @@ class Formatter {
       isBlock: block,
       breakAfter: _pageBreak(after),
       block: BlockStyle(
-        align: switch (css['text-align'] ??
-            attrs['align']?.toLowerCase() ??
-            tag) {
-          'center' => BlockAlign.center,
-          'right' || 'end' => BlockAlign.end,
-          'left' ||
-          'start' ||
-          'justify' => heading == null ? null : BlockAlign.start,
-          _ => inherited.align ?? (heading == null ? null : BlockAlign.start),
-        },
+        align: align,
         indent: indent.clamp(-3.0, 3.0),
         left: (left + inherited.left).clamp(0.0, 3.0),
         right: (right + inherited.right).clamp(0.0, 3.0),
