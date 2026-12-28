@@ -149,7 +149,7 @@ void main() {
       expect(find.byType(ReaderMenu), findsNothing);
       await tester.dragFrom(left, const Offset(0, 50));
       await tester.pump();
-      await tester.tap(find.text('Font'));
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(s.settings, 1);
       expect(s.page.paginator.style.fontSize, points(14));
@@ -619,36 +619,38 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a long title leaves the three menu targets intact at 130% scale',
-    (tester) async {
-      final s = Screen(TestReader());
-      s.reader.book.title = 'The very long title of this book ' * 10;
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await s.show(tester);
-      await tester.tapAt(strip);
-      await tester.pumpAndSettle();
-      final title = tester.widget<Text>(find.text(s.reader.book.title));
-      expect(title.maxLines, 1);
-      expect(title.overflow, TextOverflow.ellipsis);
-      for (final label in ['Books', 'Contents', 'Font']) {
-        final button = find.ancestor(
-          of: find.text(label),
-          matching: find.byType(EinkButton),
-        );
-        final rect = tester.getRect(button);
-        expect(rect.height, greaterThanOrEqualTo(48));
-        expect(rect.width, greaterThanOrEqualTo(48));
-        expect(
-          rect.right,
-          lessThanOrEqualTo(
-            tester.getTopLeft(find.text(s.reader.book.title)).dx,
+  testWidgets('the menu shows a long title in full above three large buttons', (
+    tester,
+  ) async {
+    final s = Screen(TestReader());
+    s.reader.book.title = 'The very long title of this book ' * 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await s.show(tester);
+    await tester.tapAt(strip);
+    await tester.pumpAndSettle();
+    final title = find.text(s.reader.book.title);
+    expect(
+      tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+      isFalse,
+    );
+    final rects = [
+      for (final label in ['Books', 'Contents', 'Settings'])
+        tester.getRect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(EinkButton),
           ),
-        );
-      }
-    },
-  );
+        ),
+    ];
+    for (final rect in rects) {
+      expect(rect.top, greaterThanOrEqualTo(tester.getRect(title).bottom));
+      expect(rect.height, greaterThanOrEqualTo(64));
+      expect(rect.width, closeTo(200, 1));
+    }
+    expect(rects[0].right, rects[1].left);
+    expect(rects[1].right, rects[2].left);
+  });
 
   testWidgets(
     'Android enters immersive mode and restores system bars when leaving',

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -22,49 +21,63 @@ class ReaderMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final desktop = defaultTargetPlatform == TargetPlatform.linux;
-    Widget item(IconData icon, String name, VoidCallback onPressed) {
-      if (width < (desktop ? 700 : 560)) {
-        return EinkIcon(icon: icon, label: name, onPressed: onPressed);
-      }
-      return EinkButton(
+    Widget item(IconData icon, String name, VoidCallback onPressed) => Expanded(
+      child: EinkButton(
         onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [Icon(icon), const SizedBox(width: 6), Text(name)],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              children: [
+                Icon(icon, size: 32),
+                const SizedBox(height: 4),
+                Text(name, style: const TextStyle(fontSize: 18)),
+              ],
+            ),
+          ),
         ),
-      );
-    }
+      ),
+    );
 
     return Container(
-      height: 50,
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(width: 1.5)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          item(Icons.library_books_outlined, s.books, onBooks),
-          item(Icons.format_list_bulleted, s.contents, onContents),
-          item(Icons.text_fields, s.font, onSettings),
-          Expanded(
-            child: WindowTitle(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: WindowTitle(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                    child: Text(
+                      title,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
                 ),
               ),
+              if (MediaQuery.sizeOf(context).width >= 300)
+                const WindowButtons(),
+            ],
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Row(
+              children: [
+                item(Icons.library_books_outlined, s.books, onBooks),
+                item(Icons.format_list_bulleted, s.contents, onContents),
+                item(Icons.settings_outlined, s.settings, onSettings),
+              ],
             ),
           ),
-          if (width >= 300) const WindowButtons(),
         ],
       ),
     );
