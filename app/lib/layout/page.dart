@@ -134,11 +134,12 @@ class Paginator {
     _Slice slice,
     bool Function() stop,
   ) async {
+    var steps = 0;
     while (starts.needs(until)) {
       final start = starts.last;
       final pass = _Pass(this, content, starts, start);
       while (!pass.done) {
-        if (slice.expired) {
+        if (steps++ & 7 == 0 && slice.expired) {
           await slice.yieldNow();
           if (stop()) return;
           if (starts.last != start || starts.complete) break;
