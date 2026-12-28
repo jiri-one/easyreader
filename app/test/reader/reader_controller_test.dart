@@ -175,6 +175,26 @@ void main() {
     expect(r.pages, isEmpty);
   });
 
+  testWidgets('a failed jump closes the book and keeps the last good page', (
+    tester,
+  ) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    await c.turn(1);
+    r.beforeLayout = (_) async => throw const EpubException('bad chapter');
+    await c.end();
+    expect(c.failure, ReaderFailure.broken);
+    expect(c.book, isNull);
+    expect(r.book.closed, 1);
+    expect(r.pages.every((page) => page.disposed), isTrue);
+    expect(r.store.last!.position, const BookPosition(0, 1000));
+    c.dispose();
+    r.controller = r.create();
+    expect(r.book.closed, 1);
+  });
+
   for (final (error, failure) in [
     (const EpubException('drm', drm: true), ReaderFailure.protected),
     (const EpubException('broken'), ReaderFailure.broken),

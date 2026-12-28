@@ -43,7 +43,7 @@ class ReaderController extends ChangeNotifier {
   PageLayout? _next;
   ReaderFailure? _failure;
   BookPosition _position = BookPosition.start;
-  BookRecord? _pendingSave;
+  bool _pendingSave = false;
   int _revision = 0;
   int _number = 1;
   int _count = 1;
@@ -74,9 +74,7 @@ class ReaderController extends ChangeNotifier {
     }
     _book = book;
     if (book.chapterCount == 0) throw const EpubException('Empty book');
-    final byPath = store.byPath(path);
-    final record = byPath?.id == book.id ? byPath : store.byId(book.id);
-    final saved = record?.position;
+    final saved = store.byId(book.id)?.position;
     if (saved != null &&
         saved.chapter >= 0 &&
         saved.chapter < book.chapterCount &&
@@ -96,19 +94,15 @@ class ReaderController extends ChangeNotifier {
       if (_revision != revision) return;
       final book = _book!;
       final paginator = _paginator = makePaginator(book, style);
-      final saved = _cache.read(book.id, style);
-      try {
-        _index = makeIndex(paginator, saved: saved);
-      } on FormatException {
-        _index = makeIndex(paginator);
-      }
-      final index = _index!;
+      final index = _index = makeIndex(
+        paginator,
+        saved: _cache.read(book.id, style),
+      );
       final cached = index.complete;
       final start = await paginator.pageStartAsync(_position);
       if (_revision != revision) return;
       _ready = true;
-      final first = paginator.page(start);
-      _show(first, _position.offset < first.end ? _position : start);
+      _show(paginator.page(start), anchor: _position);
       _afterPaint(() {
         if (_index != index) return;
         if (!cached) unawaited(_countPages(index));
@@ -128,7 +122,8 @@ class ReaderController extends ChangeNotifier {
       if (_index != index || !index.complete) return;
       if (!_exact) {
         _numbers();
-        _remember();
+        if (!_pendingSave) _afterPaint(flush);
+        _pendingSave = true;
         notifyListeners();
       }
       _cache.write(_book!.id, _style!, index.save());
@@ -139,10 +134,7 @@ class ReaderController extends ChangeNotifier {
 
   int? pageOf(LinkTarget target) {
     if (!_exact || !_ready) return null;
-    final position = target.anchor == null
-        ? BookPosition(target.chapter, 0)
-        : _paginator!.resolve(target);
-    return _index!.numberOf(position);
+    return _index!.numberOf(_paginator!.resolve(target));
   }
 
   Future<void> turn(int direction) async {
@@ -152,9 +144,7 @@ class ReaderController extends ChangeNotifier {
     final paginator = _paginator!;
     try {
       if (direction > 0 && _next != null) {
-        final next = _next!;
-        _next = null;
-        _show(next, BookPosition(next.chapter, next.start), turn: 1);
+        _show(_next!, turn: 1);
         return;
       }
       BookPosition? start;
@@ -170,7 +160,7 @@ class ReaderController extends ChangeNotifier {
         }
       }
       if (_revision == revision) {
-        _show(paginator.page(start), start, turn: direction.sign);
+        _show(paginator.page(start), turn: direction.sign);
       }
     } catch (error) {
       if (_revision == revision) _fail(error);
@@ -178,7 +168,6 @@ class ReaderController extends ChangeNotifier {
   }
 
   Future<void> _prepare(PageLayout page) async {
-    if (!_ready || _page != page) return;
     final paginator = _paginator!;
     try {
       var start = paginator.next(page);
@@ -236,34 +225,40 @@ class ReaderController extends ChangeNotifier {
       } else if (start != BookPosition(_page!.chapter, _page!.start)) {
         _history.add(_position);
       }
-      _show(destination, target.offset < destination.end ? target : start);
+      _show(destination, anchor: target);
     } catch (error) {
       if (_revision == revision) _fail(error);
     }
   }
 
-  void _show(PageLayout layout, BookPosition anchor, {int turn = 0}) {
+  void _show(PageLayout layout, {BookPosition? anchor, int turn = 0}) {
     _page?.dispose();
-    _next?.dispose();
+    if (_next != layout) _next?.dispose();
     _next = null;
     _page = layout;
-    _position = anchor;
+    _position = anchor != null && anchor.offset < layout.end
+        ? anchor
+        : BookPosition(layout.chapter, layout.start);
     _imagesReady = false;
     layout.images?.then((_) {
-      if (_page == layout && !_disposed) {
+      if (_page == layout) {
         _imagesReady = true;
         notifyListeners();
       }
     }).ignore();
-    if (turn != 0 && !_index!.complete) {
+    if (turn != 0 && (_exact || !_index!.complete)) {
       _number = max(1, _number + turn);
       _count = max(_number, _count);
     } else {
       _numbers();
     }
-    _remember();
+    _pendingSave = true;
     notifyListeners();
-    _afterPaint(() => _prepare(layout));
+    _afterPaint(() {
+      if (_page != layout) return;
+      flush();
+      if (_ready) unawaited(_prepare(layout));
+    });
   }
 
   void _numbers() {
@@ -273,17 +268,6 @@ class ReaderController extends ChangeNotifier {
     _number = index.numberOf(_position).clamp(1, _count);
   }
 
-  void _remember() {
-    if (_pendingSave == null) _afterPaint(flush);
-    _pendingSave = BookRecord(
-      id: _book!.id,
-      path: path,
-      position: _position,
-      progress: progress,
-      opened: DateTime.now(),
-    );
-  }
-
   void _afterPaint(VoidCallback action) {
     SchedulerBinding.instance.endOfFrame.then((_) {
       if (!_disposed) action();
@@ -291,11 +275,18 @@ class ReaderController extends ChangeNotifier {
   }
 
   void flush() {
-    final record = _pendingSave;
-    if (record == null) return;
-    _pendingSave = null;
+    if (!_pendingSave) return;
+    _pendingSave = false;
     try {
-      store.save(record);
+      store.save(
+        BookRecord(
+          id: _book!.id,
+          path: path,
+          position: _position,
+          progress: progress,
+          opened: DateTime.now(),
+        ),
+      );
     } on FileSystemException {
       // Retry with the next page when storage becomes available.
     }
@@ -307,10 +298,7 @@ class ReaderController extends ChangeNotifier {
       PathNotFoundException() => ReaderFailure.missing,
       _ => ReaderFailure.broken,
     };
-    _ready = false;
-    _releaseLayout();
-    _page?.dispose();
-    _page = null;
+    _close();
     notifyListeners();
   }
 
@@ -323,9 +311,7 @@ class ReaderController extends ChangeNotifier {
     _paginator = null;
   }
 
-  @override
-  void dispose() {
-    _disposed = true;
+  void _close() {
     _ready = false;
     ++_revision;
     flush();
@@ -333,6 +319,14 @@ class ReaderController extends ChangeNotifier {
     _page = null;
     _releaseLayout();
     _book?.close();
+    _book = null;
+    _history.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _close();
     super.dispose();
   }
 }
