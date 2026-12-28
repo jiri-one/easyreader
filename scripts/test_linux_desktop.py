@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -28,15 +29,29 @@ class DesktopTests(unittest.TestCase):
         self.home.mkdir()
         mocks = contextlib.ExitStack()
         self.addCleanup(mocks.close)
+        for tool in ('cmake', 'ninja'):
+            self.tool(self.home / 'tools', tool)
         mocks.enter_context(patch.dict(
             os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / 'config'),
+            PATH=f"{self.home / 'tools'}{os.pathsep}{os.environ['PATH']}",
         ))
         mocks.enter_context(patch.object(desktop, 'ROOT', self.root))
         self.notify = mocks.enter_context(patch.object(desktop, 'notify'))
         self.state = self.root / '.ai/desktop'
         self.sdk = {'frameworkVersion': 'test', 'engineRevision': 'a'}
         self.flutter = self.root / 'flutter'
-        self.builds = 0
+        mocks.enter_context(patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)))
+        self.commands = []
+        run = subprocess.run
+
+        def run_command(command, **kwargs):
+            if command[0] != self.flutter:
+                return run(command, **kwargs)
+            self.commands.append(command[1:])
+            if 'build' in command:
+                self.build(kwargs['cwd'])
+
+        mocks.enter_context(patch.object(subprocess, 'run', run_command))
 
         for name in desktop.REQUIRED_INPUTS:
             self.write(name, 'initial')
@@ -63,23 +78,22 @@ class DesktopTests(unittest.TestCase):
         self.git('add', '--', 'app/lib/main.dart')
         self.commit()
 
-    def build(self, state, files, flutter, env):
-        self.builds += 1
-        bundle = state / 'test-bundle'
+    def build(self, app):
+        bundle = app / 'build/linux/x64/release/bundle'
         for name in desktop.BUNDLE_FILES:
             path = bundle / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
         executable = bundle / desktop.BINARY
-        executable.write_bytes(files['app/lib/main.dart'][1])
+        shutil.copyfile(app / 'lib/main.dart', executable)
         executable.chmod(0o755)
         shutil.copyfile(ROOT / 'app/linux' / Path(desktop.DESKTOP).name, bundle / desktop.DESKTOP)
-        (bundle / desktop.ICON).write_bytes(files[desktop.BRANDING][1])
-        return bundle
+        shutil.copyfile(app.parent / desktop.BRANDING, bundle / desktop.ICON)
 
     def current(self):
-        with patch.object(desktop, 'build_snapshot', self.build):
-            return desktop.ensure_current(self.root, self.state, self.flutter, self.sdk, {})
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(desktop.main(['--build-only']), 0)
+        return Path(output.getvalue().strip())
 
     def test_only_committed_content_rebuilds(self):
         first = self.current()
@@ -99,32 +113,17 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual((self.state / 'current').resolve(), second.parent)
         self.commit()
         self.assertEqual(self.current(), second)
-        self.assertEqual(self.builds, 2)
+        self.assertEqual(len(self.commands), 4)
 
     def test_builds_a_locked_release(self):
-        commands = []
-
-        def run(command, cwd, **_):
-            commands.append(command)
-            if 'build' in command:
-                for name in desktop.BUNDLE_FILES:
-                    path = cwd / 'build/linux/x64/release/bundle' / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.touch()
-
-        files = desktop.source_snapshot(self.root)
-        self.state.mkdir(parents=True)
-        with (
-            patch.object(desktop, 'with_build_tools', side_effect=lambda env: env),
-            patch.object(desktop.subprocess, 'run', run),
-        ):
-            bundle = desktop.build_snapshot(
-                self.state, files, self.flutter, {},
-            )
-        self.assertEqual(bundle, self.state / 'source/app/build/linux/x64/release/bundle')
-        self.assertEqual(commands[-1], [
-            str(self.flutter), *desktop.FLUTTER_FLAGS, 'build', 'linux', '--release', '--no-pub',
+        self.main_dart.write_text('uncommitted', encoding='utf-8')
+        binary = self.current()
+        self.assertEqual(binary.read_text(encoding='utf-8'), 'initial')
+        self.assertEqual(self.commands, [
+            [*desktop.FLUTTER_FLAGS, 'pub', 'get', '--enforce-lockfile'],
+            [*desktop.FLUTTER_FLAGS, 'build', 'linux', '--release', '--no-pub'],
         ])
+        self.assertFalse(list(self.state.glob('build-*')))
 
     def test_added_deleted_files_and_sdk_changes_rebuild(self):
         first = self.current()
@@ -137,28 +136,30 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.current(), first)
         self.sdk['engineRevision'] = 'b'
         self.assertNotEqual(self.current(), first)
-        self.assertEqual(self.builds, 3)
+        self.assertEqual(len(self.commands), 6)
 
     def test_a_commit_during_build_is_built_before_activation(self):
-        def changing_build(*args):
-            result = self.build(*args)
-            if self.builds == 1:
-                self.change_main('newest')
-            return result
+        build = self.build
 
-        with patch.object(desktop, 'build_snapshot', changing_build):
-            binary = desktop.ensure_current(self.root, self.state, self.flutter, self.sdk, {})
-        self.assertEqual(self.builds, 2)
+        def changing_build(app):
+            build(app)
+            if len(self.commands) == 2:
+                self.change_main('newest')
+
+        with patch.object(self, 'build', changing_build):
+            binary = self.current()
+        self.assertEqual(len(self.commands), 4)
         self.assertEqual(binary.read_text(encoding='utf-8'), 'newest')
         self.assertEqual(list((self.state / 'releases').iterdir()), [binary.parent])
 
     def test_private_files_outside_inputs_are_excluded(self):
+        first = self.current()
         for name in ('private/secrets.env', '.ai/draft.dart', 'app/test/example.dart'):
             self.write(name, 'PRIVATE')
             self.git('add', '--', name)
         self.commit()
-        files = desktop.source_snapshot(self.root)
-        self.assertFalse(any(data == b'PRIVATE' for _, data in files.values()))
+        self.assertEqual(self.current(), first)
+        self.assertEqual(len(self.commands), 2)
 
     def test_private_path_inside_inputs_is_rejected(self):
         name = 'app/assets/private/secrets.env'
@@ -166,7 +167,7 @@ class DesktopTests(unittest.TestCase):
         self.git('add', '--', name)
         self.commit()
         with self.assertRaisesRegex(RuntimeError, 'Disallowed path'):
-            desktop.source_snapshot(self.root)
+            desktop.source_snapshot(self.sdk)
 
     def test_committed_symlinks_are_rejected(self):
         link = 'app/lib/link.dart'
@@ -174,20 +175,18 @@ class DesktopTests(unittest.TestCase):
         self.git('add', '--', link)
         self.commit()
         with self.assertRaisesRegex(RuntimeError, 'regular files'):
-            desktop.source_snapshot(self.root)
+            desktop.source_snapshot(self.sdk)
 
     def test_a_release_missing_a_bundle_file_is_not_ready(self):
         release = self.current().parent
         self.assertTrue(desktop.release_ready(release))
         (release / desktop.ICON).unlink()
-        self.assertEqual(desktop.missing_bundle_file(release), desktop.ICON)
         self.assertFalse(desktop.release_ready(release))
 
     def test_build_failure_launches_last_good_binary(self):
         first = self.current()
         self.change_main('broken')
         with (
-            patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)),
             patch.object(desktop, 'with_build_tools', side_effect=RuntimeError('Build tools missing')),
             patch.object(desktop.os, 'execv') as execute,
             contextlib.redirect_stderr(io.StringIO()),
@@ -201,7 +200,6 @@ class DesktopTests(unittest.TestCase):
 
     def test_build_failure_without_release_returns_error(self):
         with (
-            patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)),
             patch.object(desktop, 'with_build_tools', side_effect=RuntimeError('Build tools missing')),
             patch.object(desktop.os, 'execv') as execute,
             contextlib.redirect_stderr(io.StringIO()),
@@ -235,10 +233,11 @@ class DesktopTests(unittest.TestCase):
 
     def test_a_book_path_is_forwarded_unchanged(self):
         first = self.current()
-        with (
-            patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)),
-            patch.object(desktop.os, 'execv') as execute,
-        ):
+
+        def check_lease(binary, arguments):
+            self.assertTrue(desktop.in_use(binary.parent))
+
+        with patch.object(desktop.os, 'execv', side_effect=check_lease) as execute:
             self.assertEqual(desktop.main(['--', 'Čtení 2.epub']), 0)
         execute.assert_called_once_with(first, [str(first), 'Čtení 2.epub'])
 
@@ -259,30 +258,23 @@ class DesktopTests(unittest.TestCase):
 
     def test_pruning_keeps_a_release_that_an_open_window_holds(self):
         first = self.current()
-        lease = desktop.hold(first.parent)
-        self.addCleanup(lambda: self.close_descriptor(lease))
-        os.utime(first.parent, (1, 1))
-        for value in ('second', 'third', 'fourth'):
-            self.change_main(value)
-            self.current()
-        self.assertTrue(first.exists())
-        os.close(lease)
+        with (first.parent / 'lease').open('a') as lease:
+            fcntl.flock(lease, fcntl.LOCK_SH)
+            os.utime(first.parent, (1, 1))
+            for value in ('second', 'third', 'fourth'):
+                self.change_main(value)
+                self.current()
+            self.assertTrue(first.exists())
         self.change_main('fifth')
         self.current()
         self.assertFalse(first.exists())
 
-    @staticmethod
-    def close_descriptor(descriptor):
-        with contextlib.suppress(OSError):
-            os.close(descriptor)
-
     def test_status_checks_the_build_without_installing_or_launching(self):
         self.current()
         with (
-            patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)),
-            patch.object(desktop, 'ensure_current') as build,
+            patch.object(desktop, 'build_snapshot') as build,
             patch.object(desktop, 'install') as install,
-            patch.object(desktop, 'launch') as launch,
+            patch.object(desktop.os, 'execv') as launch,
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(desktop.main(['--status']), 0)
@@ -294,9 +286,8 @@ class DesktopTests(unittest.TestCase):
     def test_build_only_prints_release_path(self):
         first = self.current()
         with (
-            patch.object(desktop, 'find_sdk', return_value=(self.flutter, self.sdk)),
             patch.object(desktop, 'install') as install,
-            patch.object(desktop, 'launch') as launch,
+            patch.object(desktop.os, 'execv') as launch,
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(desktop.main(['--build-only']), 0)
@@ -306,12 +297,28 @@ class DesktopTests(unittest.TestCase):
 
     def test_incomplete_running_release_is_not_removed(self):
         first = self.current()
-        lease = desktop.hold(first.parent)
-        self.addCleanup(lambda: self.close_descriptor(lease))
-        (first.parent / desktop.ICON).unlink()
-        with self.assertRaisesRegex(RuntimeError, 'still running'):
-            self.current()
+        with (
+            (first.parent / 'lease').open('a') as lease,
+            contextlib.redirect_stderr(io.StringIO()) as error,
+        ):
+            fcntl.flock(lease, fcntl.LOCK_SH)
+            (first.parent / desktop.ICON).unlink()
+            self.assertEqual(desktop.main(['--build-only']), 1)
+        self.assertIn('still running', error.getvalue())
         self.assertTrue(first.is_file())
+
+    def test_failed_prebuild_reports_failure_without_launching_an_old_release(self):
+        first = self.current()
+        self.change_main('broken')
+        with (
+            patch.object(desktop, 'with_build_tools', side_effect=RuntimeError('Build tools missing')),
+            patch.object(desktop.os, 'execv') as execute,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(desktop.main(['--build-only']), 1)
+        self.assertEqual((self.state / 'current').resolve(), first.parent)
+        execute.assert_not_called()
+        self.notify.assert_not_called()
 
     def test_install_writes_desktop_entry_and_icon_in_temporary_prefix(self):
         release = self.current().parent
@@ -320,7 +327,7 @@ class DesktopTests(unittest.TestCase):
         with patch.object(desktop.shutil, 'which', side_effect=lambda cmd: cmd), patch.object(
             desktop.subprocess, 'run',
         ) as run:
-            entry = desktop.install(self.root, prefix, release)
+            entry = desktop.install(prefix, release)
         self.assertEqual(entry, prefix / desktop.DESKTOP)
         self.assertEqual(launcher.readlink(), self.root / desktop.LAUNCHER)
         self.assertEqual((prefix / desktop.ICON).read_bytes(), (release / desktop.ICON).read_bytes())
@@ -345,7 +352,7 @@ class DesktopTests(unittest.TestCase):
         launcher.unlink()
         launcher.write_text('other app', encoding='utf-8')
         with self.assertRaisesRegex(RuntimeError, 'another installation'):
-            desktop.install(self.root, prefix, release)
+            desktop.install(prefix, release)
 
 
 if __name__ == '__main__':
