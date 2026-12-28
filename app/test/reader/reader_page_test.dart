@@ -12,6 +12,7 @@ import 'package:easyreader/reader/status_line.dart';
 import 'package:easyreader/translate/translation_panel.dart';
 import 'package:easyreader/ui/button.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -508,6 +509,37 @@ void main() {
       expect(s.books, 1);
     },
   );
+
+  testWidgets('the last letter of a slanted line reaches into the margin', (
+    tester,
+  ) async {
+    final font = rootBundle.load('assets/fonts/Literata-Italic.ttf');
+    await tester.runAsync((FontLoader('Slanted')..addFont(font)).load);
+    final r = TestReader(text: 'half ' * 99);
+    r.settings
+      ..fontFamily = 'Slanted'
+      ..italic = true;
+    await Screen(r).show(tester);
+    final boundary = find.ancestor(
+      of: find.byType(ReaderPage),
+      matching: find.byType(RepaintBoundary),
+    );
+    final pixels = await tester.runAsync(() async {
+      final image = await tester
+          .firstRenderObject<RenderRepaintBoundary>(boundary)
+          .toImage();
+      return image.toByteData();
+    });
+    final edge = (viewport.width - millimetres(r.settings.margin)).ceil();
+    var dark = 0;
+    for (var y = 0; y < viewport.height; y++) {
+      for (var x = edge; x < viewport.width; x++) {
+        final at = 4 * (y * viewport.width.toInt() + x);
+        if (pixels!.getUint8(at) < 128) dark++;
+      }
+    }
+    expect(dark, greaterThan(9));
+  });
 
   testWidgets('the clock and the final page count do not repaint book text', (
     tester,

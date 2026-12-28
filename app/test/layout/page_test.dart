@@ -200,17 +200,16 @@ void main() {
     ]);
   });
 
-  test('narrow gaps before punctuation do not push the end off the page', () {
-    for (final justify in [true, false]) {
+  test('gaps before punctuation are as wide as the others', () {
+    for (final (spacing, room, width) in [
+      (0.7, 112.0, 108.0),
+      (0.7, 300.0, 108.0),
+      (2.0, 300.0, 160.0),
+    ]) {
       final page = open(
-        pages(
-          Blocks()..add('ab ! cd ? ef'),
-          width: 112,
-          justify: justify,
-          wordSpacing: 0.7,
-        ),
+        pages(Blocks()..add('ab ! cd ? ef'), width: room, wordSpacing: spacing),
       );
-      expect(page.boxes(range(0, 12)).single.width, closeTo(108, 0.01));
+      expect(page.boxes(range(0, 12)).single.width, closeTo(width, 0.01));
     }
   });
 
@@ -220,7 +219,7 @@ void main() {
     final page = open(
       pages(
         Blocks()..add(
-          'see 12 or Part: 18 a[1] biv (3)',
+          'see 12 or Part: 18 a[1] biv (3) p\u202f7',
           runs: const [
             TextRun(4, InlineStyle()),
             TextRun(6, link),
@@ -232,13 +231,14 @@ void main() {
             TextRun(27, noted),
             TextRun(29, InlineStyle()),
             TextRun(30, link),
-            TextRun(31, InlineStyle()),
+            TextRun(34, InlineStyle()),
+            TextRun(35, link),
           ],
         ),
         width: 400,
       ),
     );
-    expect(page.text(range(0, 31)), 'see 12 or Part: 18 a b (3)');
+    expect(page.text(range(0, 35)), 'see 12 or Part: 18 a b (3) p\u202f7');
     expect(page.text(range(16, 18)), '18');
   });
 
@@ -247,7 +247,7 @@ void main() {
     const raised = InlineStyle(shift: TextShift.superscript);
     final b = Blocks()
       ..add(
-        'one1 m2 H2O',
+        'one1 m2 H2O 23rd',
         runs: const [
           TextRun(3, InlineStyle()),
           TextRun(4, InlineStyle(shift: TextShift.superscript, link: link)),
@@ -255,7 +255,8 @@ void main() {
           TextRun(7, raised),
           TextRun(9, InlineStyle()),
           TextRun(10, InlineStyle(shift: TextShift.subscript)),
-          TextRun(11, InlineStyle()),
+          TextRun(14, InlineStyle()),
+          TextRun(16, raised),
         ],
       );
     final page = open(pages(b, width: 200));
@@ -265,7 +266,8 @@ void main() {
     );
     expect([word(0), word(3)], [range(0, 3), range(0, 3)]);
     expect([word(5), word(8)], [range(5, 6), range(8, 11)]);
-    expect(page.text(range(0, 11)), 'one m2 H2O');
+    expect([word(12), word(14)], [range(12, 16), range(12, 16)]);
+    expect(page.text(range(0, 16)), 'one m2 H2O 23rd');
   });
 
   test('a word joiner keeps a word together and out of the lookup', () {

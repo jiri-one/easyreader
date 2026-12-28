@@ -25,13 +25,14 @@ String _withoutNotes(
     final i = max(from, start);
     final j = min(to, end);
     final link = style.link;
+    final raised = style.shift == TextShift.superscript;
     if (i < j &&
         (style.note ||
-            (link != null || unlinked) &&
-                style.shift == TextShift.superscript ||
-            link != null &&
-                link != before &&
-                _attached(block.text, from) &&
+            raised && link != null ||
+            (raised && unlinked ||
+                    link != null &&
+                        link != before &&
+                        _attached(block.text, from)) &&
                 _noteNumber.hasMatch(block.text.substring(from, to)))) {
       text = text.replaceRange(i - start, j - start, '\ufffc' * (j - i));
     }
@@ -42,10 +43,7 @@ String _withoutNotes(
 }
 
 bool _attached(String text, int i) =>
-    i > 0 &&
-    !_gap(text.codeUnitAt(i - 1)) &&
-    !_newLine(text.codeUnitAt(i - 1)) &&
-    !_opening.contains(text[i - 1]);
+    i > 0 && text[i - 1].trim().isNotEmpty && !_opening.contains(text[i - 1]);
 
 class _Picture {
   _Picture(this.path, this.rect);
@@ -201,8 +199,8 @@ class _Item {
         : p
               .getBoxesForRange(0, _prefix)
               .fold(0.0, (sum, box) => sum + box.right - box.left);
-    final excess = p.longestLine - prefixWidth - row.available;
-    if (spacing != 0 && (justified ? excess.abs() : excess) > 0.5) {
+    final width = justified ? row.available : row.width;
+    if (spacing != 0 && (p.longestLine - prefixWidth - width).abs() > 0.5) {
       // Word spacing skips a gap where no line may end, like the one in "Why ?".
       p.dispose();
       p = build(spacing, exact: true);

@@ -390,14 +390,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         children: [
           Expanded(
             child: RepaintBoundary(
-              child: ClipRect(
-                child: CustomPaint(
-                  painter: _BookPainter(
-                    page,
-                    _selection?.range ?? TextRange.empty,
-                    _reader.imagesReady,
-                    _margin,
-                  ),
+              child: CustomPaint(
+                painter: _BookPainter(
+                  page,
+                  _selection?.range ?? TextRange.empty,
+                  _reader.imagesReady,
+                  _margin,
                 ),
               ),
             ),
