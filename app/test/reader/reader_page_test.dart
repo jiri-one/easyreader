@@ -481,8 +481,9 @@ void main() {
       final calls = <Object?>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'SystemChrome.setEnabledSystemUIMode')
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
           calls.add(call.arguments);
+        }
         return null;
       });
       addTearDown(
