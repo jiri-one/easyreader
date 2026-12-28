@@ -77,12 +77,14 @@ void main() {
     File(path).writeAsStringSync('''{
       "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5,
         "title": 7, "read": 9223372036854775807},
-      "endless": {"path": "a.epub", "chapter": 0, "offset": 0, "progress": 1e309},
+      "endless": {"path": "a.epub", "chapter": 0, "offset": 0, "progress": 1e309,
+        "read": -9223372036854775808},
       "negative": {"path": "b.epub", "chapter": -1, "offset": 0, "progress": 0},
       "short": {"path": "c.epub"}, "list": []
     }''');
     final store = open();
     expect(store.byId('endless')?.progress, 1);
+    expect(store.byId('endless')?.read, isNull);
     expect([store.byId('good')?.title, store.byId('good')?.read], [null, null]);
     expect([store.byId('negative'), store.byId('short')], [null, null]);
     store.save(record('new', 'new.epub', 0.1));

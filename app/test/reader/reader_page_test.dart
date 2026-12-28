@@ -629,7 +629,7 @@ void main() {
     tester,
   ) async {
     final s = Screen(TestReader());
-    s.reader.book.title = 'The very long title of this book ' * 2;
+    s.reader.book.title = 'The very long title of this book ' * 4;
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await s.show(tester);

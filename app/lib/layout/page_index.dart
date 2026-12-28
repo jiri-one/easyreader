@@ -46,7 +46,7 @@ class PageIndex extends ChangeNotifier {
     if (saved != null) _restore(saved);
   }
 
-  static const _version = 5;
+  static const _version = 6;
   final Paginator _paginator;
   List<_Starts> get _chapters => _paginator._chapters;
   Book get _book => _paginator.book;

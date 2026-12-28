@@ -116,7 +116,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     }
   }
 
+  // Another book can open before this one is disposed.
+  static _ReaderPageState? _fullScreen;
+
   void _immersive(bool reading) {
+    if (!reading && _fullScreen != this) return;
+    _fullScreen = reading ? this : null;
     if (defaultTargetPlatform == TargetPlatform.android) {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(

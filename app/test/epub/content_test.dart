@@ -21,7 +21,7 @@ void main() {
     final b = chapter.blocks.cast<TextBlock>();
     expect(b.map((v) => v.text), [
       'Good day to you!\u00a01\nline',
-      '  a\n b\tc  ',
+      '  a\n b\tc',
       'AB',
     ]);
     expect(b.first.language, isNull);
@@ -31,10 +31,9 @@ void main() {
     expect(styleAt(b.first, 'day').italic, isTrue);
     expect(styleAt(b.first, 'to').bold, isTrue);
     expect(b.last.runs.single.end, 2);
-    var offset = 0;
+    expect(b.map((v) => v.start), [0, 24, 35]);
+    expect(chapter.length, 38);
     for (final block in b) {
-      expect(block.start, offset);
-      offset += block.text.length + 1;
       var prev = 0;
       for (final run in block.runs) {
         expect(run.end, greaterThan(prev));
@@ -42,7 +41,6 @@ void main() {
       }
       expect(prev, block.text.length);
     }
-    expect(chapter.length, offset);
   });
 
   test('links and anchors use UTF-16 offsets after collapsing', () {
@@ -89,11 +87,11 @@ void main() {
     expect(styleAt(block, '1').link, const LinkTarget(0, 'fn'));
   });
 
-  test('empty lines become a gap and their anchors lead to the next text', () {
+  test('empty lines become a gap but keep their place in the offsets', () {
     final chapter = openBook('''<body>
       <p>End</p><p><a id="mark"/> </p>
       <div><br/><br/><a id="late"/><br/></div><h2>Title</h2>
-      <p>&nbsp;</p><p>Text</p><p>&nbsp;<br/>&nbsp;</p><hr/>
+      <p>&nbsp;</p><p>Text<br/><br/></p><p>&nbsp;<br/>&nbsp;</p><hr/>
       <p><a id="end"/><br/></p>
     </body>''').chapter(0);
     final blocks = chapter.blocks;
@@ -103,12 +101,9 @@ void main() {
       'Text',
       null,
     ]);
-    expect(blocks.map((b) => b.style.blank), [0, 3, 1, 2]);
-    expect(chapter.anchors, {
-      'mark': blocks[1].start,
-      'late': blocks[1].start,
-      'end': chapter.length,
-    });
+    expect(blocks.map((b) => b.style.blank), [0, 3, 1, 3]);
+    expect(blocks.map((b) => b.start), [0, 8, 16, 27]);
+    expect(chapter.anchors, {'mark': 4, 'late': 6, 'end': chapter.length});
   });
 
   test('hidden note anchors lead to the note body', () {

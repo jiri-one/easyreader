@@ -51,10 +51,11 @@ class Blocks {
     List<TextRun>? runs,
     String? language,
     Map<int, InlineImage> images = const {},
+    int dropped = 0,
   }) {
     list.add(
       TextBlock(
-        end,
+        end + dropped,
         style,
         text: text,
         runs: runs ?? [TextRun(text.length, const InlineStyle())],

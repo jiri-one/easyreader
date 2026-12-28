@@ -17,8 +17,9 @@ int _blockAt(List<Block> blocks, int offset) {
 class _Pass {
   _Pass(this.paginator, this.content, _Starts starts, this.offset, [this.page])
     : languages = starts.languages ??= paginator._loaded,
-      done = offset >= content.length,
-      index = _blockAt(content.blocks, offset);
+      index = _blockAt(content.blocks, offset) {
+    _enter();
+  }
 
   final Paginator paginator;
   final Chapter content;
@@ -26,12 +27,18 @@ class _Pass {
   final int languages;
   int index;
   int offset;
-  bool done;
+  late bool done;
   double _y = 0;
   double _bottom = 0;
   _Flow? _flow;
   int? _keepAt;
   int _keepItems = 0;
+
+  void _enter() {
+    done = index == content.blocks.length;
+    // Dropped empty lines leave a gap before the block.
+    if (!done) offset = max(offset, content.blocks[index].start);
+  }
 
   void step() {
     final block = content.blocks[index];
@@ -68,7 +75,7 @@ class _Pass {
       // The gap between two scenes must not get lost between two pages.
       if (first &&
           _y == 0 &&
-          offset > 0 &&
+          index > 0 &&
           b.blank > 0 &&
           !b.breakBefore &&
           !b.keepWithNext) {
@@ -110,6 +117,6 @@ class _Pass {
       _flow = null;
       _bottom = b.bottom;
     }
-    done = index == content.blocks.length;
+    _enter();
   }
 }

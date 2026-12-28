@@ -170,8 +170,16 @@ class Paginator {
     if (id == null) return BookPosition(target.chapter, 0);
     final chapter = _chapter(target.chapter);
     final offset = chapter.anchors[id] ?? 0;
-    // Some books put the mark of a chapter at the end of the previous file.
-    return offset >= chapter.length && target.chapter + 1 < book.chapterCount
+    // Some books mark a chapter in the empty lines above it, or even at the end
+    // of the previous file.
+    final index = _blockAt(chapter.blocks, offset);
+    if (index < chapter.blocks.length) {
+      return BookPosition(
+        target.chapter,
+        max(offset, chapter.blocks[index].start),
+      );
+    }
+    return target.chapter + 1 < book.chapterCount
         ? BookPosition(target.chapter + 1, 0)
         : BookPosition(target.chapter, offset);
   }

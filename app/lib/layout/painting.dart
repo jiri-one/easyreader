@@ -43,7 +43,9 @@ String _withoutNotes(
 }
 
 bool _attached(String text, int i) =>
-    i > 0 && text[i - 1].trim().isNotEmpty && !_opening.contains(text[i - 1]);
+    i > 0 &&
+    text[i - 1].trim().isNotEmpty &&
+    !'$_opening\u200b'.contains(text[i - 1]);
 
 class _Picture {
   _Picture(this.path, this.rect);
@@ -439,8 +441,13 @@ class PageLayout {
     }
     if (blocks[_blockAt(blocks, end - 1)] case final TextBlock block) {
       bool closes(String c) => _quotes.contains(c) || _closing.contains(c);
-      while (end < block.end - 1 && closes(block.text[end - block.start])) {
-        end++;
+      final text = _withoutNotes(block, 0, block.text.length);
+      for (var i = end - block.start; i < text.length; i++) {
+        if (closes(text[i])) {
+          end = block.start + i + 1;
+        } else if (text[i] != '\ufffc') {
+          break;
+        }
       }
     }
     return TextRange(start: start, end: end);

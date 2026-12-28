@@ -65,7 +65,8 @@ class ChapterReader {
   var _svgSkip = 0;
   InlineImage? _svgImage;
 
-  int get _offset => _blocks.isEmpty ? 0 : _blocks.last.end;
+  // Counts dropped empty lines too: saved positions rely on it.
+  var _offset = 0;
   Format get _current => _frames.isEmpty ? const Format() : _frames.last.format;
 
   Chapter read() {
@@ -191,7 +192,7 @@ class ChapterReader {
         _rows.add(_cells);
         _cells = 0;
       case 'hr':
-        if (_cells < 0) _blocks.add(RuleBlock(_offset, _takeStyle()));
+        if (_cells < 0) _blocks.add(RuleBlock(_offset++, _takeStyle()));
       case 'br':
         _paragraph.separator('\n', format.inline);
       case 'img' || 'image':
@@ -284,10 +285,7 @@ class ChapterReader {
 
   void _flush() {
     if (_paragraph.isEmpty) return;
-    final lines = _paragraph.blankLines;
-    if (lines > 0) {
-      _blank += lines;
-    } else {
+    if (!_paragraph.isBlank) {
       final language = _current.language;
       _blocks.add(
         _paragraph.finish(
@@ -297,6 +295,8 @@ class ChapterReader {
         ),
       );
     }
+    _blank += _paragraph.blankLines;
+    _offset += _paragraph.length;
     _paragraph = Paragraph(_anchors);
   }
 }

@@ -25,7 +25,7 @@ class ReaderMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
     Widget item(IconData icon, String name, VoidCallback onPressed) => Expanded(
       child: EinkButton(
         onPressed: onPressed,
@@ -59,7 +59,8 @@ class ReaderMenu extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
                     child: Text(
                       title,
-                      maxLines: 4,
+                      // Leaves room for the buttons in a low window.
+                      maxLines: height ~/ 60,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),

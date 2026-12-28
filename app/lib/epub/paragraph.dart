@@ -13,19 +13,28 @@ class Paragraph {
   InlineStyle? _current;
   InlineStyle? _pending;
   var _atStart = true;
-  var _visible = false;
+
+  // Read only after the last text.
+  late final _source = _text.toString();
+  late final _visible = _source.trimRight();
 
   bool get isEmpty => _text.isEmpty;
+  bool get isBlank => _visible.isEmpty;
+  bool get _isImage => _text.length == 1 && _images != null;
+
+  /// Includes the empty lines, which are not a part of the block.
+  int get length => _isImage ? 1 : _text.length + 1;
 
   int get blankLines {
-    if (_visible) return 0;
-    final text = _text.toString();
-    return '\n'.allMatches(text).length + (text.endsWith('\n') ? 0 : 1);
+    final rest = _source.substring(_visible.length);
+    return '\n'.allMatches(rest).length +
+        (rest.endsWith('\n') ? 0 : 1) -
+        (isBlank ? 0 : 1);
   }
 
   void anchor(String? name, int offset) {
     if (name == null || name.isEmpty || _anchors.containsKey(name)) return;
-    _anchors[name] = _visible ? offset + _text.length : offset;
+    _anchors[name] = offset + _text.length;
     if (_pending != null) (_afterSpace ??= []).add(name);
   }
 
@@ -55,7 +64,6 @@ class Paragraph {
   void text(String source, InlineStyle style, {bool pre = false}) {
     if (source.contains('\u00ad')) source = source.replaceAll('\u00ad', '');
     if (source.isEmpty) return;
-    if (!_visible) _visible = source.trim().isNotEmpty;
     if (pre) {
       _flushSpace();
       _use(style);
@@ -107,18 +115,22 @@ class Paragraph {
     (_images ??= {})[_text.length] = image;
     _text.write('\ufffc');
     _atStart = false;
-    _visible = true;
   }
 
   Block finish(int offset, BlockStyle style, String? language) {
-    if (_text.length == 1 && _images != null) {
+    if (_isImage) {
       return ImageBlock(offset, style, _images![0]!, link: _current!.link);
     }
+    final end = _visible.length;
     _runs.add(TextRun(_text.length, _current!));
+    final last = _runs.indexWhere((run) => run.end >= end);
+    _runs
+      ..length = last + 1
+      ..[last] = TextRun(end, _runs[last].style);
     return TextBlock(
       offset,
       style,
-      text: _text.toString(),
+      text: _visible,
       runs: _runs,
       images: _images ?? const {},
       language: language,

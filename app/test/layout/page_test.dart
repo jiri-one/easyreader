@@ -104,10 +104,35 @@ void main() {
     expect(page.boxes(range(5, 9)).single.top, closeTo(40, 0.01));
   });
 
-  test('a mark after the last text of a file leads to the next file', () {
+  test('offsets of dropped empty lines belong to the page before them', () {
+    const blank = BlockStyle(blank: 2);
+    final p = pages(
+      Blocks()
+        ..add('one', dropped: 4, style: blank)
+        ..add('two', dropped: 4, style: blank)
+        ..add('three', dropped: 4, style: blank),
+      height: 20,
+    );
+    final first = open(p);
+    expect([first.start, first.end], [0, 12]);
+    expect(first.boxes(range(4, 7)).single.top, 0);
+    final second = p.page(p.next(first)!);
+    addTearDown(second.dispose);
+    expect([second.start, second.end], [12, 20]);
+    expect(p.previous(second), BookPosition.start);
+    for (final (offset, start) in const [(3, 0), (8, 0), (11, 0), (17, 12)]) {
+      expect(p.pageStart(BookPosition(0, offset)).offset, start);
+    }
+  });
+
+  test('a mark after the last text leads to the text or file after it', () {
     final chapter = Chapter(
-      blocks: (Blocks()..add('text')).list,
-      anchors: const {'last': 5, 'first': 0},
+      blocks:
+          (Blocks()
+                ..add('body')
+                ..add('text', dropped: 3))
+              .list,
+      anchors: const {'last': 13, 'first': 0, 'gap': 6, 'inside': 10},
     );
     final p = Paginator(
       TestBook([chapter, chapter]),
@@ -117,7 +142,9 @@ void main() {
     for (final (chapter, anchor, position) in const [
       (0, 'last', BookPosition(1, 0)),
       (0, 'first', BookPosition(0, 0)),
-      (1, 'last', BookPosition(1, 5)),
+      (0, 'gap', BookPosition(0, 8)),
+      (0, 'inside', BookPosition(0, 10)),
+      (1, 'last', BookPosition(1, 13)),
     ]) {
       expect(p.resolve(LinkTarget(chapter, anchor)), position);
     }
@@ -263,7 +290,7 @@ void main() {
     final page = open(
       pages(
         Blocks()..add(
-          'see 12 or Part: 18 a[1] biv (3) p\u202f7',
+          'see 12 or Part: 18 a[1] biv (3) p\u202f7\u200b8',
           runs: const [
             TextRun(4, InlineStyle()),
             TextRun(6, link),
@@ -277,12 +304,14 @@ void main() {
             TextRun(30, link),
             TextRun(34, InlineStyle()),
             TextRun(35, link),
+            TextRun(36, InlineStyle()),
+            TextRun(37, link),
           ],
         ),
         width: 400,
       ),
     );
-    expect(page.text(range(0, 35)), 'see 12 or Part: 18 a b (3) p\u202f7');
+    expect(page.text(range(0, 37)), 'see 12 or Part: 18 a b (3) p\u202f78');
     expect(page.text(range(16, 18)), '18');
   });
 
@@ -327,6 +356,21 @@ void main() {
       final words = range(text.indexOf(from), text.indexOf(to) + to.length);
       expect(page.text(page.withPunctuation(words)), passage);
     }
+  });
+
+  test('a passage reaches the punctuation behind a note', () {
+    const runs = [
+      TextRun(6, InlineStyle()),
+      TextRun(7, InlineStyle(link: LinkTarget(0, 'n'), note: true)),
+      TextRun(14, InlineStyle()),
+      TextRun(15, InlineStyle(link: LinkTarget(0, 'n'), note: true)),
+      TextRun(20, InlineStyle()),
+    ];
+    final page = open(
+      pages(Blocks()..add('“Ready1?” Later2 on.', runs: runs), width: 1000),
+    );
+    expect(page.withPunctuation(range(1, 6)), range(0, 9));
+    expect(page.withPunctuation(range(10, 15)), range(10, 15));
   });
 
   test('a word joiner keeps a word together and out of the lookup', () {

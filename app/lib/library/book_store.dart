@@ -64,7 +64,7 @@ class BookStore {
             _ => null,
           },
           read: switch (json['read']) {
-            final int time when time.abs() < _latest =>
+            final int time when time > -_latest && time < _latest =>
               DateTime.fromMillisecondsSinceEpoch(time),
             _ => null,
           },

@@ -308,6 +308,17 @@ void main() {
     app.settings
       ..hyphenate = false
       ..hintShown = true;
+    Object? bars;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+        bars = call.arguments;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     ReaderController reader() =>
         tester.widget<ReaderPage>(find.byType(ReaderPage)).controller;
     Future<void> press(LogicalKeyboardKey key) async {
@@ -351,7 +362,13 @@ void main() {
     await press(LogicalKeyboardKey.keyR);
     await choose('First');
     expect(reader().path, first);
+    expect(bars, 'SystemUiMode.immersiveSticky');
+    host.open(second);
+    await tester.pumpAndSettle();
+    expect(reader().path, second);
+    expect(bars, 'SystemUiMode.immersiveSticky');
     await press(LogicalKeyboardKey.escape);
+    expect(bars, 'SystemUiMode.edgeToEdge');
     await waitForFolder(tester);
     expect(find.byType(ReaderPage), findsNothing);
     expect(find.text('66%'), findsNWidgets(2));
