@@ -77,6 +77,7 @@ class _FolderPageState extends State<FolderPage> {
   }
 
   void _go(String path) {
+    if (path == Directory(_path).parent.path) _anchor[path] = _path;
     setState(() {
       _path = path;
       _items = null;

@@ -167,6 +167,31 @@ void main() {
     expect(find.text('72%'), findsOneWidget);
   });
 
+  testWidgets('opening a book on startup remembers its parent page', (
+    tester,
+  ) async {
+    for (var i = 1; i <= 26; i++) {
+      Directory('${root.path}/Shelf $i').createSync();
+    }
+    final last = File('${root.path}/Shelf 26/Last.epub')..createSync();
+    store.save(
+      BookRecord(
+        id: 'last',
+        path: last.path,
+        position: BookPosition.start,
+        progress: 0.6,
+        opened: DateTime(2026),
+      ),
+    );
+    await tester.pumpWidget(browser());
+    await _loaded(tester);
+    expect(find.text('Last'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await _loaded(tester);
+    expect(find.text('Shelf 26'), findsOneWidget);
+    expect(find.text('Shelf 1'), findsNothing);
+  });
+
   testWidgets('distinguishes missing, unreadable and empty paths', (
     tester,
   ) async {
