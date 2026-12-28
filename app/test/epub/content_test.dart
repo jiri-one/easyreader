@@ -89,6 +89,28 @@ void main() {
     expect(styleAt(block, '1').link, const LinkTarget(0, 'fn'));
   });
 
+  test('empty lines become a gap and their anchors lead to the next text', () {
+    final chapter = openBook('''<body>
+      <p>End</p><p><a id="mark"/> </p>
+      <div><br/><br/><a id="late"/><br/></div><h2>Title</h2>
+      <p>&nbsp;</p><p>Text</p><p>&nbsp;<br/>&nbsp;</p><hr/>
+      <p><a id="end"/><br/></p>
+    </body>''').chapter(0);
+    final blocks = chapter.blocks;
+    expect(blocks.map((b) => b is TextBlock ? b.text : null), [
+      'End',
+      'Title',
+      'Text',
+      null,
+    ]);
+    expect(blocks.map((b) => b.style.blank), [0, 3, 1, 2]);
+    expect(chapter.anchors, {
+      'mark': blocks[1].start,
+      'late': blocks[1].start,
+      'end': chapter.length,
+    });
+  });
+
   test('hidden note anchors lead to the note body', () {
     final chapter = openBook('''<p>Text<a href="#fn">1</a></p>
       <aside hidden epub:type="sidebar" role="note">Hidden</aside>

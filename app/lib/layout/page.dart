@@ -167,10 +167,13 @@ class Paginator {
 
   BookPosition resolve(LinkTarget target) {
     final id = target.anchor;
-    return BookPosition(
-      target.chapter,
-      id == null ? 0 : _chapter(target.chapter).anchors[id] ?? 0,
-    );
+    if (id == null) return BookPosition(target.chapter, 0);
+    final chapter = _chapter(target.chapter);
+    final offset = chapter.anchors[id] ?? 0;
+    // Some books put the mark of a chapter at the end of the previous file.
+    return offset >= chapter.length && target.chapter + 1 < book.chapterCount
+        ? BookPosition(target.chapter + 1, 0)
+        : BookPosition(target.chapter, offset);
   }
 
   Size _imageSize(InlineImage image, double width, {bool cover = false}) {

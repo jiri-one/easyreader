@@ -203,15 +203,17 @@ void main() {
   );
 
   testWidgets(
-    'dragging across lines selects whole words and waits for release',
+    'dragging selects whole words with their punctuation and waits for release',
     (tester) async {
       final s = Screen(TestReader(language: null, bookLanguage: 'cs-cz'));
       await s.show(tester);
       final g = await tester.startGesture(s.point(0, 9));
       await tester.pump(wait);
-      await g.moveTo(s.point(19, 24));
-      await tester.pump();
-      expect(s.page.selection, const TextRange(start: 0, end: 25));
+      for (final (from, to, end) in [(13, 15, 16), (0, 9, 9), (19, 24, 25)]) {
+        await g.moveTo(s.point(from, to));
+        await tester.pump();
+        expect(s.page.selection, TextRange(start: 0, end: end));
+      }
       expect(s.dict.translations, isEmpty);
       await g.up();
       await tester.pumpAndSettle();

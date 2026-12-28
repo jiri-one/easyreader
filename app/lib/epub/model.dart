@@ -203,6 +203,7 @@ class BlockStyle {
     this.right = 0,
     this.top = 0,
     this.bottom = 0,
+    this.blank = 0,
     this.marker,
     this.breakBefore = false,
     this.keepWithNext = false,
@@ -216,6 +217,9 @@ class BlockStyle {
   final double right;
   final double top;
   final double bottom;
+
+  /// Empty lines above the block.
+  final int blank;
   final String? marker;
   final bool breakBefore;
   final bool keepWithNext;

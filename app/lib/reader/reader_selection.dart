@@ -31,10 +31,13 @@ class ReaderSelection {
     if (bounds != null) return false;
     final word = page.wordAt(point, slop: double.infinity);
     if (word == null) return false;
-    final start = min(word.start, anchor.start);
-    final end = max(word.end, anchor.end);
-    if (range.start == start && range.end == end) return false;
-    range = TextRange(start: start, end: end);
+    final words = TextRange(
+      start: min(word.start, anchor.start),
+      end: max(word.end, anchor.end),
+    );
+    final next = words == anchor ? anchor : page.withPunctuation(words);
+    if (range == next) return false;
+    range = next;
     _translation?.dispose();
     _translation = null;
     return true;

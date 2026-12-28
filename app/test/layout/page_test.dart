@@ -79,6 +79,50 @@ void main() {
     expect(next.boxes(range(8, 11)).single.top, 0);
   });
 
+  test('a gap never fills a page and marks a new scene at the top of one', () {
+    for (final (style, top) in const [
+      (BlockStyle(blank: 9, breakBefore: true), 0.0),
+      (BlockStyle(blank: 9, keepWithNext: true), 0.0),
+      (BlockStyle(blank: 9), 10.0),
+    ]) {
+      final p = pages(
+        Blocks()
+          ..add('body')
+          ..add('next', style: style),
+      );
+      final second = p.page(p.next(open(p))!);
+      addTearDown(second.dispose);
+      expect(second.boxes(range(5, 9)).single.top, closeTo(top, 0.01));
+    }
+    final page = open(
+      pages(
+        Blocks()
+          ..add('body', style: const BlockStyle(bottom: 1))
+          ..add('next', style: const BlockStyle(top: 1, blank: 2)),
+      ),
+    );
+    expect(page.boxes(range(5, 9)).single.top, closeTo(40, 0.01));
+  });
+
+  test('a mark after the last text of a file leads to the next file', () {
+    final chapter = Chapter(
+      blocks: (Blocks()..add('text')).list,
+      anchors: const {'last': 5, 'first': 0},
+    );
+    final p = Paginator(
+      TestBook([chapter, chapter]),
+      const PageStyle(family: 'Ahem', fontSize: 10, size: Size(100, 60)),
+    );
+    addTearDown(p.dispose);
+    for (final (chapter, anchor, position) in const [
+      (0, 'last', BookPosition(1, 0)),
+      (0, 'first', BookPosition(0, 0)),
+      (1, 'last', BookPosition(1, 5)),
+    ]) {
+      expect(p.resolve(LinkTarget(chapter, anchor)), position);
+    }
+  });
+
   test('keep heading with next line and honor explicit page breaks', () {
     final b = Blocks()
       ..add('body')
@@ -268,6 +312,21 @@ void main() {
     expect([word(5), word(8)], [range(5, 6), range(8, 11)]);
     expect([word(12), word(14)], [range(12, 16), range(12, 16)]);
     expect(page.text(range(0, 16)), 'one m2 H2O 23rd');
+  });
+
+  test('a passage takes in the quotes and punctuation around it', () {
+    const text = 'He said (“Don’t go!”), "Why?" and left—again. „Dobře.“';
+    final page = open(pages(Blocks()..add(text), width: 1000));
+    for (final (from, to, passage) in const [
+      ('Don’t', 'go', '(“Don’t go!”),'),
+      ('Why', 'Why', '"Why?"'),
+      ('and', 'left', 'and left'),
+      ('Dobře', 'Dobře', '„Dobře.“'),
+      ('He', 'said', 'He said'),
+    ]) {
+      final words = range(text.indexOf(from), text.indexOf(to) + to.length);
+      expect(page.text(page.withPunctuation(words)), passage);
+    }
   });
 
   test('a word joiner keeps a word together and out of the lookup', () {

@@ -13,12 +13,19 @@ class Paragraph {
   InlineStyle? _current;
   InlineStyle? _pending;
   var _atStart = true;
+  var _visible = false;
 
   bool get isEmpty => _text.isEmpty;
 
+  int get blankLines {
+    if (_visible) return 0;
+    final text = _text.toString();
+    return '\n'.allMatches(text).length + (text.endsWith('\n') ? 0 : 1);
+  }
+
   void anchor(String? name, int offset) {
     if (name == null || name.isEmpty || _anchors.containsKey(name)) return;
-    _anchors[name] = offset + _text.length;
+    _anchors[name] = _visible ? offset + _text.length : offset;
     if (_pending != null) (_afterSpace ??= []).add(name);
   }
 
@@ -48,6 +55,7 @@ class Paragraph {
   void text(String source, InlineStyle style, {bool pre = false}) {
     if (source.contains('\u00ad')) source = source.replaceAll('\u00ad', '');
     if (source.isEmpty) return;
+    if (!_visible) _visible = source.trim().isNotEmpty;
     if (pre) {
       _flushSpace();
       _use(style);
@@ -99,6 +107,7 @@ class Paragraph {
     (_images ??= {})[_text.length] = image;
     _text.write('\ufffc');
     _atStart = false;
+    _visible = true;
   }
 
   Block finish(int offset, BlockStyle style, String? language) {

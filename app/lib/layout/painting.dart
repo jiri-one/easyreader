@@ -426,6 +426,26 @@ class PageLayout {
     return best;
   }
 
+  /// Adds the quotes and punctuation that the translator needs to see.
+  TextRange withPunctuation(TextRange range) {
+    final blocks = _content.blocks;
+    var TextRange(:start, :end) = range;
+    if (blocks[_blockAt(blocks, start)] case final TextBlock block) {
+      bool opens(String c) => _quotes.contains(c) || '([{（【'.contains(c);
+      while (start > block.start &&
+          opens(block.text[start - block.start - 1])) {
+        start--;
+      }
+    }
+    if (blocks[_blockAt(blocks, end - 1)] case final TextBlock block) {
+      bool closes(String c) => _quotes.contains(c) || _closing.contains(c);
+      while (end < block.end - 1 && closes(block.text[end - block.start])) {
+        end++;
+      }
+    }
+    return TextRange(start: start, end: end);
+  }
+
   LinkTarget? linkAt(Offset point, {double slop = 0}) {
     LinkTarget? best;
     var distance = slop * slop;

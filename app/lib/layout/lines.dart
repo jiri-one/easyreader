@@ -12,6 +12,7 @@ bool _newLine(int c) => c == 10 || c == 13 || c == 0x2028 || c == 0x2029;
 
 const _closing = ',.!?;:%)]}»”’…、。！？：；，」』）】';
 const _opening = '([{«„“‘「『（【';
+const _quotes = '"\'«»„“”‚‘’「」『』';
 const _shortWords = 'ksvzouaiKSVZOUAI';
 
 class _Span {

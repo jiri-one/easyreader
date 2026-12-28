@@ -39,7 +39,9 @@ class _Pass {
     final style = paginator.style;
     final em = style.fontSize;
     final area = style.size;
-    if (offset == block.start && _y > 0) {
+    final lineHeight = em * style.lineHeight;
+    final first = offset == block.start;
+    if (first && _y > 0) {
       if (b.breakBefore) {
         done = true;
         return;
@@ -49,12 +51,13 @@ class _Pass {
         _keepItems = page?._items.length ?? 0;
       }
       _y +=
-          (max(0.0, max(_bottom, b.top)) + min(0.0, min(_bottom, b.top))) * em;
+          (max(0.0, max(_bottom, b.top)) + min(0.0, min(_bottom, b.top))) * em +
+          b.blank * lineHeight;
     }
 
     var next = block.end;
     var top = _y;
-    var height = em * style.lineHeight;
+    var height = lineHeight;
     Rect? rect;
     _Line? line;
     if (block is TextBlock) {
@@ -62,6 +65,15 @@ class _Pass {
       line = flow.line(offset - block.start);
       next = block.start + line.next;
       height = line.height;
+      // The gap between two scenes must not get lost between two pages.
+      if (first &&
+          _y == 0 &&
+          offset > 0 &&
+          b.blank > 0 &&
+          !b.breakBefore &&
+          !b.keepWithNext) {
+        top = min(lineHeight, max(0, area.height - height));
+      }
     } else {
       final cover = block is ImageBlock && content.blocks.length == 1;
       var left = 0.0;

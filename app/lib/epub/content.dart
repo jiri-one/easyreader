@@ -59,6 +59,7 @@ class ChapterReader {
   var _cells = -1;
   var _top = 0.0;
   var _break = false;
+  var _blank = 0;
   String? _marker;
   var _svg = false;
   var _svgSkip = 0;
@@ -256,7 +257,10 @@ class ChapterReader {
   BlockStyle _takeStyle() {
     final base = _current.block;
     final style =
-        _top == base.top && _break == base.breakBefore && _marker == null
+        _top == base.top &&
+            _break == base.breakBefore &&
+            _marker == null &&
+            _blank == 0
         ? base
         : BlockStyle(
             align: base.align,
@@ -265,6 +269,7 @@ class ChapterReader {
             right: base.right,
             top: _top,
             bottom: base.bottom,
+            blank: _blank,
             marker: _marker,
             breakBefore: _break,
             keepWithNext: base.keepWithNext,
@@ -273,19 +278,25 @@ class ChapterReader {
     _top = 0;
     _marker = null;
     _break = false;
+    _blank = 0;
     return style;
   }
 
   void _flush() {
     if (_paragraph.isEmpty) return;
-    final language = _current.language;
-    _blocks.add(
-      _paragraph.finish(
-        _offset,
-        _takeStyle(),
-        language == book.language ? null : language,
-      ),
-    );
+    final lines = _paragraph.blankLines;
+    if (lines > 0) {
+      _blank += lines;
+    } else {
+      final language = _current.language;
+      _blocks.add(
+        _paragraph.finish(
+          _offset,
+          _takeStyle(),
+          language == book.language ? null : language,
+        ),
+      );
+    }
     _paragraph = Paragraph(_anchors);
   }
 }

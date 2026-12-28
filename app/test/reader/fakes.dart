@@ -156,6 +156,8 @@ class TestPage extends Fake implements PageLayout {
   TextRange? wordAt(Offset point, {double slop = 0}) =>
       layout.wordAt(point, slop: slop);
   @override
+  TextRange withPunctuation(TextRange range) => layout.withPunctuation(range);
+  @override
   LinkTarget? linkAt(Offset point, {double slop = 0}) =>
       layout.linkAt(point, slop: slop);
   @override
