@@ -15,6 +15,9 @@ class EpubException implements Exception {
 
 final _escapes = RegExp(r'(?:%[a-fA-F0-9]{2})+');
 
+String _slashes(String path) =>
+    path.contains('\\') ? path.replaceAll('\\', '/') : path;
+
 String unescapePath(String path) {
   if (!path.contains('%')) return path;
   return path.replaceAllMapped(_escapes, (m) {
@@ -86,7 +89,7 @@ class EpubArchive {
     if (query >= 0) href = href.substring(0, query);
     if (href.isEmpty) return find(base);
     if (href.startsWith('//') || href.contains(':')) return null;
-    final path = unescapePath(href).replaceAll('\\', '/');
+    final path = _slashes(unescapePath(href));
     final prefix = path.startsWith('/')
         ? ''
         : base.substring(0, base.lastIndexOf('/') + 1);
@@ -117,9 +120,91 @@ class EpubArchive {
     return bytes;
   }
 
+  (int, int, int, int) _zip64Directory(ByteData tail, int locator, int offset) {
+    final record = tail.getUint64(locator + 8, Endian.little);
+    if (tail.getUint32(locator + 4, Endian.little) != 0 ||
+        tail.getUint32(locator + 16, Endian.little) != 1 ||
+        record < 0 ||
+        record > offset + locator - 56) {
+      throw _broken;
+    }
+    // A prefix can shift the record without updating the locator.
+    var pos = locator - 56;
+    if (pos < 0 ||
+        tail.getUint32(pos, Endian.little) != 0x06064b50 ||
+        tail.getUint64(pos + 4, Endian.little) != 44) {
+      pos = record - offset;
+    }
+    final end = pos < 0
+        ? ByteData.sublistView(_read(record, 56))
+        : ByteData.sublistView(tail, pos, pos + 56);
+    final count = end.getUint64(32, Endian.little);
+    final size = end.getUint64(40, Endian.little);
+    final start = end.getUint64(48, Endian.little);
+    if (end.getUint32(0, Endian.little) != 0x06064b50 ||
+        end.getUint64(4, Endian.little) != locator - pos - 12 ||
+        end.getUint64(16, Endian.little) != 0 ||
+        end.getUint64(24, Endian.little) != count ||
+        start != record - size) {
+      throw _broken;
+    }
+    return (pos, count, size, start);
+  }
+
+  static ByteData _zip64Extra(ByteData data, int pos, int end) {
+    while (pos + 4 <= end) {
+      final next = pos + 4 + data.getUint16(pos + 2, Endian.little);
+      if (next > end) throw _broken;
+      if (data.getUint16(pos, Endian.little) == 1) {
+        return ByteData.sublistView(data, pos + 4, next);
+      }
+      pos = next;
+    }
+    throw _broken;
+  }
+
+  _Entry _entry(ByteData data, int pos, int nameEnd, int extraEnd, int prefix) {
+    var compressed = data.getUint32(pos + 20, Endian.little);
+    var uncompressed = data.getUint32(pos + 24, Endian.little);
+    var local = data.getUint32(pos + 42, Endian.little);
+    final disk = data.getUint16(pos + 34, Endian.little);
+    if (uncompressed == 0xffffffff ||
+        compressed == 0xffffffff ||
+        local == 0xffffffff ||
+        disk != 0) {
+      final extra = _zip64Extra(data, nameEnd, extraEnd);
+      var cursor = 0;
+      int field(int value) {
+        if (value != 0xffffffff) return value;
+        if (cursor + 8 > extra.lengthInBytes) throw _broken;
+        final n = extra.getUint64(cursor, Endian.little);
+        cursor += 8;
+        if (n < 0) throw _broken;
+        return n;
+      }
+
+      uncompressed = field(uncompressed);
+      compressed = field(compressed);
+      local = field(local);
+      if (local > _directory - prefix) throw _broken;
+      if (disk != 0 &&
+          (disk != 0xffff ||
+              cursor + 4 > extra.lengthInBytes ||
+              extra.getUint32(cursor, Endian.little) != 0)) {
+        throw _broken;
+      }
+    }
+    return _Entry(
+      prefix + local,
+      data.getUint16(pos + 10, Endian.little),
+      compressed,
+      uncompressed,
+    );
+  }
+
   void _readDirectory() {
     final length = _file.lengthSync();
-    final offset = max(0, length - 65535 - 22);
+    final offset = max(0, length - 65535 - 22 - 20 - 56);
     final tail = _read(offset, length - offset);
     final end = ByteData.sublistView(tail);
     var pos = tail.length - 22;
@@ -131,13 +216,22 @@ class EpubArchive {
       }
       pos--;
     }
-    if (pos < 0 || end.getUint32(pos + 4, Endian.little) != 0) throw _broken;
-    final count = end.getUint16(pos + 10, Endian.little);
-    final size = end.getUint32(pos + 12, Endian.little);
+    if (pos < 0) throw _broken;
+    var count = end.getUint16(pos + 10, Endian.little);
+    var size = end.getUint32(pos + 12, Endian.little);
+    var start = end.getUint32(pos + 16, Endian.little);
+    if (pos >= 20 && end.getUint32(pos - 20, Endian.little) == 0x07064b50) {
+      (pos, count, size, start) = _zip64Directory(end, pos - 20, offset);
+    } else if (end.getUint32(pos + 4, Endian.little) != 0) {
+      throw _broken;
+    }
+    if (size < 0 || size > 16 << 20 || count < 0 || count > size ~/ 46) {
+      throw _broken;
+    }
     _directory = offset + pos - size;
     // Some writers prepend bytes without adjusting the ZIP offsets.
-    final prefix = _directory - end.getUint32(pos + 16, Endian.little);
-    if (size > 16 << 20 || prefix < 0 || size < count * 46) throw _broken;
+    final prefix = _directory - start;
+    if (start < 0 || prefix < 0) throw _broken;
     final bytes = _directory >= offset
         ? Uint8List.sublistView(tail, pos - size, pos)
         : _read(_directory, size);
@@ -160,22 +254,14 @@ class EpubArchive {
         throw const EpubException('Encrypted ZIP entry', drm: true);
       }
       final nameEnd = pos + 46 + data.getUint16(pos + 28, Endian.little);
-      final next =
-          nameEnd +
-          data.getUint16(pos + 30, Endian.little) +
-          data.getUint16(pos + 32, Endian.little);
+      final extraEnd = nameEnd + data.getUint16(pos + 30, Endian.little);
+      final next = extraEnd + data.getUint16(pos + 32, Endian.little);
       if (next > size) throw _broken;
-      final name = _decodeName(
-        Uint8List.sublistView(bytes, pos + 46, nameEnd),
-        flags,
-      ).replaceAll('\\', '/');
+      final name = _slashes(
+        _decodeName(Uint8List.sublistView(bytes, pos + 46, nameEnd), flags),
+      );
       if (!name.endsWith('/')) {
-        _entries[name] = _Entry(
-          prefix + data.getUint32(pos + 42, Endian.little),
-          data.getUint16(pos + 10, Endian.little),
-          data.getUint32(pos + 20, Endian.little),
-          data.getUint32(pos + 24, Endian.little),
-        );
+        _entries[name] = _entry(data, pos, nameEnd, extraEnd, prefix);
         _aliases[unescapePath(name).toLowerCase()] = name;
       }
       pos = next;
@@ -184,7 +270,7 @@ class EpubArchive {
 
   Uint8List read(String path, {int? limit}) {
     final entry = _entries[path];
-    if (entry == null || entry.offset + 30 > _directory) throw _broken;
+    if (entry == null || entry.offset > _directory - 30) throw _broken;
     if (limit == 0) return Uint8List(0);
     final length = limit == null ? entry.size : min(entry.size, limit);
     if (length > 64 << 20) throw const EpubException('ZIP entry is too large');
@@ -195,7 +281,7 @@ class EpubArchive {
         30 +
         header.getUint16(26, Endian.little) +
         header.getUint16(28, Endian.little);
-    if (start + entry.compressed > _directory) throw _broken;
+    if (entry.compressed > _directory - start) throw _broken;
     if (entry.method == 0) {
       if (entry.compressed != entry.size) throw _broken;
       return _read(start, length);

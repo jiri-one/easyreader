@@ -40,10 +40,44 @@ void main() {
   );
 
   test('queries and fragments are stripped before decoding file names', () {
-    final zip = open(archive({'a/#b.css': 'style'}).path);
+    final zip = open(archive({'a\\#b.css': 'style'}).path);
     expect(zip.resolve('a/c', '%23b.css?v=1#s'), 'a/#b.css');
     expect(zip.resolve('a/c', '%23b.css#s'), 'a/#b.css');
     expect(zip.resolve('a/#b.css', '#s'), 'a/#b.css');
+    expect(zip.resolve('c', 'a%5C%23b.css'), 'a/#b.css');
+  });
+
+  test('ZIP64 end records can accompany ordinary counts and sizes', () {
+    final files = {'ch': 'chapter'};
+    final file = archive(files, zip64: true, comment: 'x' * 65535);
+    final zip = open(file.path);
+    expect(zip.id, open(archive(files).path).id);
+    expect(zip.read('ch'), 'chapter'.codeUnits);
+  });
+
+  test('ZIP64 offsets and sizes come from the entry extra field', () {
+    final file = archive(
+      {'one': 'first', 'two': 'second'},
+      zip64Entries: true,
+      prefix: 'prefix',
+    );
+    final zip = open(file.path);
+    expect(zip.size('two'), 6);
+    expect(zip.read('two'), 'second'.codeUnits);
+  });
+
+  test('large ZIP64 sizes keep their high bits and the read limit', () {
+    final file = archive({'ch': 'chapter'}, zip64Entries: true);
+    final bytes = file.readAsBytesSync();
+    final data = ByteData.sublistView(bytes);
+    final end = bytes.length - 22 - 20 - 56;
+    final entry = data.getUint64(end + 48, Endian.little);
+    final extra = entry + 46 + 'ch'.length;
+    data.setUint64(extra + 4, 1 << 32, Endian.little);
+    file.writeAsBytesSync(bytes);
+    final zip = open(file.path);
+    expect(zip.size('ch'), 1 << 32);
+    expect(() => zip.read('ch'), throwsA(isA<EpubException>()));
   });
 
   test('uncompressed entry with a CP437 filename', () {
