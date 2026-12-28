@@ -1,0 +1,16 @@
+# Agents and private data
+.ai/
+private/
+
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+*.swp
+
+# Release signing, written by the build script
+app/android/key.properties

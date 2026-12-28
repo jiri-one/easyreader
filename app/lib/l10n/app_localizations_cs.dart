@@ -1,0 +1,139 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Czech (`cs`).
+class AppLocalizationsCs extends AppLocalizations {
+  AppLocalizationsCs([String locale = 'cs']) : super(locale);
+
+  @override
+  String get about => 'O aplikaci';
+
+  @override
+  String get allowFileAccess => 'Povolit přístup k souborům';
+
+  @override
+  String get appTitle => 'EasyReader';
+
+  @override
+  String get bookBroken => 'Tuhle knihu nejde otevřít.';
+
+  @override
+  String get bookProtected =>
+      'Kniha je chráněná proti kopírování (DRM) a nejde otevřít.';
+
+  @override
+  String get books => 'Knihy';
+
+  @override
+  String get booksFolder => 'Složka s knihami';
+
+  @override
+  String get chooseFolder => 'Použít tuto složku';
+
+  @override
+  String get clock => 'Hodiny';
+
+  @override
+  String get close => 'Zavřít';
+
+  @override
+  String get contents => 'Obsah';
+
+  @override
+  String get easyDictMissing =>
+      'Překlad potřebuje aplikaci EasyDict a ta tu není nainstalovaná.';
+
+  @override
+  String get emptyFolder => 'V této složce nejsou žádné knihy EPUB.';
+
+  @override
+  String get fileAccessNeeded =>
+      'Aby EasyReader ukázal knihy, potřebuje přístup k souborům.';
+
+  @override
+  String get finished => 'přečteno';
+
+  @override
+  String get font => 'Písmo';
+
+  @override
+  String get fontSize => 'Velikost';
+
+  @override
+  String get fontWeight => 'Tloušťka';
+
+  @override
+  String get getTranslator => 'Stáhnout v EasyDictu';
+
+  @override
+  String get hint =>
+      'Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržení prstu slovo přeloží. Když držíš a táhneš dál, přeloží se delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.';
+
+  @override
+  String get hyphenate => 'Dělit slova';
+
+  @override
+  String get italic => 'Kurzíva';
+
+  @override
+  String get justify => 'Zarovnat do bloku';
+
+  @override
+  String get lineSpacing => 'Řádkování';
+
+  @override
+  String get machineTranslation => 'Strojový překlad';
+
+  @override
+  String get margins => 'Okraje';
+
+  @override
+  String get notFound => 'Slovník k tomuto slovu nic nemá.';
+
+  @override
+  String get openEasyDict => 'Otevřít v EasyDictu';
+
+  @override
+  String get pages => 'Stránky';
+
+  @override
+  String get parentFolder => 'O složku výš';
+
+  @override
+  String get percent => 'Procenta';
+
+  @override
+  String get sample =>
+      'Večerní vlak měl zase zpoždění. Zavřela knihu, podívala se z okna a přemýšlela, jak daleko ta cesta může vést.';
+
+  @override
+  String get settings => 'Nastavení';
+
+  @override
+  String get statusLine => 'Řádek dole';
+
+  @override
+  String get translating => 'Překládám…';
+
+  @override
+  String get translationFailed => 'Překlad se nepovedl.';
+
+  @override
+  String get translatorMissing => 'Překladač textů ještě není stažený.';
+
+  @override
+  String get weightBold => 'Tučné';
+
+  @override
+  String get weightMedium => 'Střední';
+
+  @override
+  String get weightNormal => 'Normální';
+
+  @override
+  String get weightSemiBold => 'Polotučné';
+}

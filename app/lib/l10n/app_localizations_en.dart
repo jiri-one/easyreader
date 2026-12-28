@@ -1,0 +1,139 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get about => 'About';
+
+  @override
+  String get allowFileAccess => 'Allow access to files';
+
+  @override
+  String get appTitle => 'EasyReader';
+
+  @override
+  String get bookBroken => 'This book cannot be opened.';
+
+  @override
+  String get bookProtected =>
+      'This book is protected against copying (DRM) and cannot be opened.';
+
+  @override
+  String get books => 'Books';
+
+  @override
+  String get booksFolder => 'Folder with books';
+
+  @override
+  String get chooseFolder => 'Use this folder';
+
+  @override
+  String get clock => 'Clock';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get contents => 'Contents';
+
+  @override
+  String get easyDictMissing =>
+      'Translations need the EasyDict app, which is not installed.';
+
+  @override
+  String get emptyFolder => 'There are no EPUB books in this folder.';
+
+  @override
+  String get fileAccessNeeded =>
+      'EasyReader needs access to files to show your books.';
+
+  @override
+  String get finished => 'finished';
+
+  @override
+  String get font => 'Font';
+
+  @override
+  String get fontSize => 'Size';
+
+  @override
+  String get fontWeight => 'Weight';
+
+  @override
+  String get getTranslator => 'Download in EasyDict';
+
+  @override
+  String get hint =>
+      'Tap the right half to turn the page, the left half to go back.\n\nHold a word to translate it. Keep holding and drag to translate more text.\n\nTap the top edge for books, contents and fonts.';
+
+  @override
+  String get hyphenate => 'Hyphenate words';
+
+  @override
+  String get italic => 'Italic';
+
+  @override
+  String get justify => 'Justify text';
+
+  @override
+  String get lineSpacing => 'Line spacing';
+
+  @override
+  String get machineTranslation => 'Machine translation';
+
+  @override
+  String get margins => 'Margins';
+
+  @override
+  String get notFound => 'The dictionary has nothing for this word.';
+
+  @override
+  String get openEasyDict => 'Open in EasyDict';
+
+  @override
+  String get pages => 'Pages';
+
+  @override
+  String get parentFolder => 'Parent folder';
+
+  @override
+  String get percent => 'Percent';
+
+  @override
+  String get sample =>
+      'The evening train was late again. She closed the book, looked out of the window and wondered how far the road could lead.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get statusLine => 'Line at the bottom';
+
+  @override
+  String get translating => 'Translating…';
+
+  @override
+  String get translationFailed => 'The translation failed.';
+
+  @override
+  String get translatorMissing => 'The text translator is not downloaded yet.';
+
+  @override
+  String get weightBold => 'Bold';
+
+  @override
+  String get weightMedium => 'Medium';
+
+  @override
+  String get weightNormal => 'Normal';
+
+  @override
+  String get weightSemiBold => 'Semi-bold';
+}
