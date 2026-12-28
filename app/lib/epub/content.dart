@@ -1,6 +1,8 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'css.dart';
+import 'encoding.dart';
 import 'format.dart';
 import 'list_marker.dart';
 import 'markup.dart';
@@ -72,34 +74,50 @@ class ChapterReader {
   Format get _current => _frames.isEmpty ? const Format() : _frames.last.format;
 
   Chapter read() {
-    final source = book.document(path);
+    final bytes = book.zip.read(path);
+    final text = decodeIfMarked(bytes);
+    if (text != null) return _read(text);
+    // Markup offsets stay in bytes until we decode the text.
+    return _read(String.fromCharCodes(bytes), bytes);
+  }
+
+  Chapter _read(String source, [Uint8List? bytes]) {
     final end = source.indexOf('</head>');
-    if (end < 0) {
-      if (_styleTag.hasMatch(source)) _loadStyles(source);
-    } else {
-      _loadStyles(source.substring(0, end));
+    if (end >= 0 || _styleTag.hasMatch(source)) {
+      final limit = end < 0 ? source.length : end;
+      _loadStyles(
+        bytes == null
+            ? source.substring(0, limit)
+            : decodeUtf8Span(bytes, 0, limit),
+      );
     }
-    final result = _parse(source);
+    final result = _parse(source, bytes);
+    if (result == null) {
+      return ChapterReader(book, path, _sheets)._read(book.document(path));
+    }
     // Styles below the head can also change the text above them.
     if (end >= 0 &&
         (_remainingLinks != 0 || _hasRawText) &&
         _styleTag.allMatches(source, end).isNotEmpty) {
+      final full = bytes == null ? source : book.document(path);
       final reader = ChapterReader(book, path, _sheets);
-      reader._loadStyles(source);
-      return reader._parse(source);
+      reader._loadStyles(full);
+      return reader._parse(full, null)!;
     }
     return result;
   }
 
-  Chapter _parse(String source) {
-    scanMarkup(
+  Chapter? _parse(String source, Uint8List? bytes) {
+    final complete = scanMarkup(
       source,
       html: true,
       open: _open,
       close: _close,
       text: _text,
-      readText: _readText,
+      bytes: bytes,
+      readText: bytes == null ? null : (_, start) => _readText(bytes, start),
     );
+    if (!complete) return null;
     _flush();
     return Chapter(blocks: _blocks, anchors: _anchors);
   }
@@ -273,9 +291,9 @@ class ChapterReader {
     _frames.removeLast();
   }
 
-  int _readText(String source, int start) {
+  int _readText(Uint8List source, int start) {
     if (_skipDepth > 0 || _current.block.preformatted) return start;
-    return _paragraph.plain(source, start, _current.inline, markup: true);
+    return _paragraph.writeUtf8(source, start, _current.inline);
   }
 
   void _text(String text) {

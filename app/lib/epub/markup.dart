@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'encoding.dart';
 import 'entities.dart';
 
 typedef Attributes = Map<String, String>;
@@ -85,14 +88,24 @@ final _scriptEnd = RegExp(r'</script\s*>', caseSensitive: false);
 final _styleEnd = RegExp(r'</style\s*>', caseSensitive: false);
 final _body = RegExp(r'<body[\s>]', caseSensitive: false);
 
-void scanMarkup(
+bool scanMarkup(
   String source, {
   required void Function(String tag, Attributes attributes) open,
   void Function(String tag)? close,
   void Function(String text)? text,
   int Function(String source, int start)? readText,
   bool html = false,
+  Uint8List? bytes,
 }) {
+  String slice(int start, int end) {
+    if (bytes != null) {
+      for (var i = start; i < end; i++) {
+        if (bytes[i] >= 128) return decodeUtf8Span(bytes, start, end);
+      }
+    }
+    return source.substring(start, end);
+  }
+
   final stack = <String>[];
   void pop(int index) {
     while (stack.length > index) {
@@ -148,7 +161,7 @@ void scanMarkup(
       if (pos == n) break;
       if (source.codeUnitAt(pos) != 60) {
         final next = source.indexOf('<', pos);
-        text?.call(decodeEntities(source.substring(pos, next < 0 ? n : next)));
+        text?.call(decodeEntities(slice(pos, next < 0 ? n : next)));
         if (next < 0) break;
         pos = next;
       }
@@ -161,7 +174,7 @@ void scanMarkup(
         pos = end + 3;
       } else if (source.startsWith('![CDATA[', pos)) {
         final end = source.indexOf(']]>', pos + 8);
-        text?.call(source.substring(pos + 8, end < 0 ? n : end));
+        text?.call(slice(pos + 8, end < 0 ? n : end));
         if (end < 0) break;
         pos = end + 3;
       } else {
@@ -192,7 +205,7 @@ void scanMarkup(
     while (pos < n && _nameChar(source.codeUnitAt(pos))) {
       pos++;
     }
-    var tag = source.substring(start, pos).toLowerCase();
+    var tag = slice(start, pos).toLowerCase();
     final colon = tag.lastIndexOf(':');
     if (colon >= 0) tag = tag.substring(colon + 1);
 
@@ -214,7 +227,7 @@ void scanMarkup(
       while (pos < n && _nameChar(source.codeUnitAt(pos))) {
         pos++;
       }
-      final key = source.substring(nameStart, pos).toLowerCase();
+      final key = slice(nameStart, pos).toLowerCase();
       while (pos < n && source.codeUnitAt(pos) <= 32) {
         pos++;
       }
@@ -236,9 +249,9 @@ void scanMarkup(
           if (pos >= n || source.codeUnitAt(pos) != quote) {
             final end = source.indexOf('>', from);
             if (end >= from && end < pos) pos = end;
-            value = source.substring(from, pos);
+            value = slice(from, pos);
           } else {
-            value = source.substring(from, pos++);
+            value = slice(from, pos++);
           }
         } else {
           final from = pos;
@@ -252,13 +265,13 @@ void scanMarkup(
             }
             pos++;
           }
-          value = source.substring(from, pos);
+          value = slice(from, pos);
         }
       }
       (attributes ??= {})[key] = decodeEntities(value);
     }
     if (pos == n || source.codeUnitAt(pos) == 60) {
-      text?.call(decodeEntities(source.substring(lt, pos)));
+      text?.call(decodeEntities(slice(lt, pos)));
       continue;
     }
     pos++;
@@ -272,6 +285,8 @@ void scanMarkup(
     if (empty || (html && _void.contains(tag))) {
       close?.call(tag);
     } else if (html && (tag == 'script' || tag == 'style')) {
+      // A raw text boundary can contain Unicode whitespace.
+      if (bytes != null) return false;
       final end = (tag == 'style' ? _styleEnd : _scriptEnd)
           .allMatches(source, pos)
           .firstOrNull;
@@ -285,4 +300,5 @@ void scanMarkup(
     }
   }
   pop(0);
+  return true;
 }

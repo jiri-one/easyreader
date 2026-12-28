@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'encoding.dart';
 import 'model.dart';
 
 bool _space(int c) => c == 32 || c == 9 || c == 10 || c == 12 || c == 13;
@@ -62,6 +65,42 @@ class Paragraph {
     if (!_atStart) _pending ??= style;
   }
 
+  int writeUtf8(Uint8List bytes, int from, InlineStyle style) {
+    var i = from;
+    final n = bytes.length;
+    while (i < n && _space(bytes[i])) {
+      i++;
+    }
+    if (i > from) space(style);
+    // The scanner keeps a separate copy of the markup.
+    var end = from;
+    while (i < n) {
+      final c = bytes[i++];
+      if (c == 60 || c == 38 || c == 0xc2 && i < n && bytes[i] == 0xad) {
+        i--;
+        break;
+      }
+      if (c <= 32 && _space(c)) {
+        while (i < n && _space(bytes[i])) {
+          i++;
+        }
+        bytes[end++] = 32;
+      } else {
+        bytes[end++] = c;
+      }
+    }
+    final trailing = end > from && bytes[end - 1] == 32;
+    if (trailing) end--;
+    if (end > from) {
+      _flushSpace();
+      _use(style);
+      _atStart = false;
+      _text.write(decodeUtf8Span(bytes, from, end));
+    }
+    if (trailing) space(style);
+    return i;
+  }
+
   void text(String source, InlineStyle style, {bool pre = false}) {
     if (source.contains('\u00ad')) source = source.replaceAll('\u00ad', '');
     if (source.isEmpty) return;
@@ -72,49 +111,37 @@ class Paragraph {
       _atStart = source.endsWith('\n') || source.endsWith('\r');
       return;
     }
-    plain(source, 0, style);
-  }
-
-  int plain(String source, int from, InlineStyle style, {bool markup = false}) {
-    var i = from;
+    var i = 0;
     final n = source.length;
     while (i < n && _space(source.codeUnitAt(i))) {
       i++;
     }
-    if (i > from) space(style);
-    if (i == n || markup && _special(source.codeUnitAt(i))) return i;
+    if (i > 0) space(style);
+    if (i == n) return;
     _flushSpace();
     _use(style);
     _atStart = false;
     var start = i;
     while (i < n) {
       final c = source.codeUnitAt(i++);
-      if (c > 60 && c != 0xad) continue;
-      if (markup && _special(c)) {
-        i--;
-        break;
-      }
-      if (!_space(c)) continue;
+      if (c > 32 || !_space(c)) continue;
       if (c == 32 && i < n) {
         final next = source.codeUnitAt(i);
-        if (!_space(next) && (!markup || !_special(next))) continue;
+        if (!_space(next)) continue;
       }
       _text.write(source.substring(start, i - 1));
       while (i < n && _space(source.codeUnitAt(i))) {
         i++;
       }
-      if (i == n || markup && _special(source.codeUnitAt(i))) {
+      if (i == n) {
         _pending = style;
-        return i;
+        return;
       }
       _text.write(' ');
       start = i;
     }
-    _text.write(source.substring(start, i));
-    return i;
+    _text.write(source.substring(start));
   }
-
-  bool _special(int code) => code == 60 || code == 38 || code == 0xad;
 
   void separator(String value, InlineStyle style) {
     _afterSpace = null;

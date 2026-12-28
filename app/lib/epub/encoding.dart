@@ -7,7 +7,10 @@ final _encoding = RegExp(
   caseSensitive: false,
 );
 
-String decodeDocument(Uint8List bytes) {
+String decodeDocument(Uint8List bytes) =>
+    decodeIfMarked(bytes) ?? utf8.decode(bytes, allowMalformed: true);
+
+String? decodeIfMarked(Uint8List bytes) {
   if (bytes.length < 2) return utf8.decode(bytes, allowMalformed: true);
   final first = bytes[0] << 8 | bytes[1];
   if (first == 0xfffe ||
@@ -25,25 +28,37 @@ String decodeDocument(Uint8List bytes) {
     }
     return String.fromCharCodes(units);
   }
-  if (first != 0xefbb) {
-    final head = latin1.decoder.convert(bytes, 0, min(bytes.length, 1024));
-    final encoding = _encoding.firstMatch(head)?[1]?.toLowerCase();
-    final table = switch (encoding) {
-      'windows-1250' || 'cp1250' || 'windows1250' => _cp1250,
-      'windows-1252' || 'cp1252' || 'windows1252' || 'iso-8859-1' => _cp1252,
-      'iso-8859-2' || 'iso8859-2' || 'latin2' => _latin2,
-      _ => null,
-    };
-    if (table != null) {
-      final units = Uint16List(bytes.length);
-      for (var i = 0; i < bytes.length; i++) {
-        final b = bytes[i];
-        units[i] = b < 128 ? b : table.codeUnitAt(b - 128);
-      }
-      return String.fromCharCodes(units);
+  if (first == 0xefbb) return utf8.decode(bytes, allowMalformed: true);
+  final head = latin1.decoder.convert(bytes, 0, min(bytes.length, 1024));
+  final encoding = _encoding.firstMatch(head)?[1]?.toLowerCase();
+  final table = switch (encoding) {
+    'windows-1250' || 'cp1250' || 'windows1250' => _cp1250,
+    'windows-1252' || 'cp1252' || 'windows1252' || 'iso-8859-1' => _cp1252,
+    'iso-8859-2' || 'iso8859-2' || 'latin2' => _latin2,
+    _ => null,
+  };
+  if (table != null) {
+    final units = Uint16List(bytes.length);
+    for (var i = 0; i < bytes.length; i++) {
+      final b = bytes[i];
+      units[i] = b < 128 ? b : table.codeUnitAt(b - 128);
     }
+    return String.fromCharCodes(units);
   }
-  return utf8.decode(bytes, allowMalformed: true);
+  return null;
+}
+
+String decodeUtf8Span(Uint8List bytes, int start, int end) {
+  final text = const Utf8Decoder(allowMalformed: true)
+      .convert(bytes, start, end);
+  // Only a BOM at the beginning of the document is a signature.
+  if (end - start >= 3 &&
+      bytes[start] == 0xef &&
+      bytes[start + 1] == 0xbb &&
+      bytes[start + 2] == 0xbf) {
+    return '\ufeff$text';
+  }
+  return text;
 }
 
 const _cp1250 =

@@ -13,6 +13,29 @@ InlineStyle styleAt(TextBlock block, String text) {
 }
 
 void main() {
+  test(
+    'UTF-8 spans keep interior BOMs and UTF-16 offsets after collapsing',
+    () {
+      final chapter = openBook(
+        '<p id="č">  \ufeffA  \t\n Ž\u00ad  B<b>\ufeff🐞</b><a id="k"/>X</p>',
+      ).chapter(0);
+      final block = chapter.blocks.single as TextBlock;
+      expect(block.text, '\ufeffA Ž B\ufeff🐞X');
+      expect(chapter.anchors, {'č': 0, 'k': 9});
+      expect(block.runs.map((r) => r.end), [6, 9, 10]);
+    },
+  );
+
+  test('an incomplete UTF-8 character ends at the next tag', () {
+    final chapter = openBook([
+      ...'<p>Hi  '.codeUnits,
+      0xe2,
+      0x82,
+      ...'<b>!</b></p>'.codeUnits,
+    ]).chapter(0);
+    expect((chapter.blocks.single as TextBlock).text, 'Hi \ufffd!');
+  });
+
   test('HTML whitespace, runs, pre, forced breaks and language', () {
     final chapter = openBook('''<body lang="cs-CZ">
       <p>   Good&#32; <em> day  </em><b> to</b>   you&shy;!&nbsp;1 <br>  line  </p>
