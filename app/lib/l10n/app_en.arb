@@ -5,6 +5,7 @@
   "appTitle": "EasyReader",
   "back": "Back",
   "bookBroken": "This book cannot be opened.",
+  "bookMissing": "This book is no longer here.",
   "bookProtected": "This book is protected against copying (DRM) and cannot be opened.",
   "books": "Books",
   "booksFolder": "Folder with books",

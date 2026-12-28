@@ -25,6 +25,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get bookBroken => 'Tuhle knihu nejde otevřít.';
 
   @override
+  String get bookMissing => 'Tahle kniha už tu není.';
+
+  @override
   String get bookProtected =>
       'Kniha je chráněná proti kopírování (DRM) a nejde otevřít.';
 

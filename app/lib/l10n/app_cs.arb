@@ -5,6 +5,7 @@
   "appTitle": "EasyReader",
   "back": "Zpět",
   "bookBroken": "Tuhle knihu nejde otevřít.",
+  "bookMissing": "Tahle kniha už tu není.",
   "bookProtected": "Kniha je chráněná proti kopírování (DRM) a nejde otevřít.",
   "books": "Knihy",
   "booksFolder": "Složka s knihami",

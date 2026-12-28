@@ -125,6 +125,12 @@ abstract class AppLocalizations {
   /// **'This book cannot be opened.'**
   String get bookBroken;
 
+  /// No description provided for @bookMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is no longer here.'**
+  String get bookMissing;
+
   /// No description provided for @bookProtected.
   ///
   /// In en, this message translates to:

@@ -25,6 +25,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookBroken => 'This book cannot be opened.';
 
   @override
+  String get bookMissing => 'This book is no longer here.';
+
+  @override
   String get bookProtected =>
       'This book is protected against copying (DRM) and cannot be opened.';
 
