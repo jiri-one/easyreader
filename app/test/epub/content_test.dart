@@ -1,0 +1,155 @@
+import 'package:easyreader/epub/model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fixture.dart';
+
+List<TextBlock> texts(String body) =>
+    openBook(body).chapter(0).blocks.whereType<TextBlock>().toList();
+
+InlineStyle styleAt(TextBlock block, String text) {
+  final index = block.text.indexOf(text);
+  expect(index, isNonNegative);
+  return block.runs.firstWhere((run) => run.end > index).style;
+}
+
+void main() {
+  test('HTML whitespace, runs, pre, forced breaks and language', () {
+    final chapter = openBook('''<body lang="cs-CZ">
+      <p>   Good&#32; <em> day  </em><b> to</b>   you&shy;!&nbsp;1 <br>  line  </p>
+      <pre xml:lang="FR">  a\r\n b\tc  </pre><p>A\u00ad<b>\u00ad</b>B</p>
+    </body>''').chapter(0);
+    final b = chapter.blocks.cast<TextBlock>();
+    expect(b.map((v) => v.text), [
+      'Good day to you!\u00a01\nline',
+      '  a\n b\tc  ',
+      'AB',
+    ]);
+    expect(b.first.language, isNull);
+    expect(b[1].language, 'fr');
+    expect(b[1].style.preformatted, isTrue);
+    expect(b[1].runs.single.style.monospace, isTrue);
+    expect(styleAt(b.first, 'day').italic, isTrue);
+    expect(styleAt(b.first, 'to').bold, isTrue);
+    expect(b.last.runs.single.end, 2);
+    var offset = 0;
+    for (final block in b) {
+      expect(block.start, offset);
+      offset += block.text.length + 1;
+      var prev = 0;
+      for (final run in block.runs) {
+        expect(run.end, greaterThan(prev));
+        prev = run.end;
+      }
+      expect(prev, block.text.length);
+    }
+    expect(chapter.length, offset);
+  });
+
+  test('links and anchors use UTF-16 offsets after collapsing', () {
+    final chapter = openBook('''<body id="a">
+      <p id="start">📚  A <a name="short"/>word<a href="#pozn%C3%A1mka"><sup>1</sup></a>.</p>
+      <aside epub:type="footnote" id="poznámka"><p>Text <a href="#short">↩</a></p></aside>
+      <p><a href="https://example.org">External</a></p>
+    </body>''').chapter(0);
+    final blocks = chapter.blocks.cast<TextBlock>();
+    expect(chapter.anchors['a'], 0);
+    expect(chapter.anchors['start'], 0);
+    expect(chapter.anchors['short'], blocks.first.text.indexOf('word'));
+    expect(chapter.anchors['poznámka'], blocks[1].start);
+    final ref = styleAt(blocks.first, '1');
+    expect(ref.link, const LinkTarget(0, 'poznámka'));
+    expect(ref.shift, TextShift.superscript);
+    expect(ref.scale, 1);
+    expect(styleAt(blocks[1], '↩').link, const LinkTarget(0, 'short'));
+    expect(blocks.last.runs.single.style.link, isNull);
+  });
+
+  test('recover missing tags, skip hidden content and keep ruby base and annotation', () {
+    final result = texts('''<html><head><title>Invisible</title><body>
+      <script>if (a < b) bad()</script><p>A <i>broken <b>sentence</i>.</b>
+      <p>B <ruby>東<rp>(</rp><rt>higashi</rt><rp>)</rp></ruby>
+      <span hidden>hidden</span><form><p>form</p></form>
+      <video>video</video><audio>audio</audio><span aria-hidden="true">invisible</span>
+      <div style="display:none"><p>secret</p></div><p>end''');
+    expect(result.map((v) => v.text), [
+      'A broken sentence.',
+      'B 東 [higashi]',
+      'end',
+    ]);
+    expect(styleAt(result.first, 'sentence').bold, isTrue);
+    expect(styleAt(result.first, '.').bold, isFalse);
+  });
+
+  test(
+    'lists handle nested blocks, numbering overrides and implicit closing',
+    () {
+      final result = texts('''<ol type="I" start="4">
+      <li><p>first</p><p>continued</p><ul><li>inner</li></ul></li>
+      <li value="26" type="a">letter<li type="A">next<li>last</ol>
+      <ol start="-2"><li>negative</li><li value="1">reset</li></ol>''');
+      expect(result.map((b) => b.text), [
+        'first',
+        'continued',
+        'inner',
+        'letter',
+        'next',
+        'last',
+        'negative',
+        'reset',
+      ]);
+      expect(result.map((b) => b.style.marker), [
+        'IV.',
+        null,
+        '•',
+        'z.',
+        'AA.',
+        'XXVIII.',
+        '-2.',
+        '1.',
+      ]);
+    },
+  );
+
+  test('one readable block per table row, including nested paragraphs', () {
+    final result = texts(
+      '''<table><thead><tr><th>One</th><th>Two</th></tr></thead>
+      <tbody><tr><th>Label </th> <td> <p>A</p><p><i>B</i></p></td></tr>
+      <tr><td> C <td>D</table>''',
+    );
+    expect(result.map((b) => b.text), ['One | Two', 'Label | A B', 'C | D']);
+    expect(styleAt(result[1], 'Label').bold, isTrue);
+    expect(styleAt(result[1], 'A').bold, isFalse);
+    expect(styleAt(result[1], 'B').italic, isTrue);
+  });
+
+  test(
+    'standalone, inline and wrapped SVG pictures share canonical resources',
+    () {
+      final b = openBook(
+        '''<p id="pic"> <img width="80" height="40px" src="../images/caf%C3%A9%20x.gif"/> </p>
+      <p> A <img src="../images/café%20x.gif" style="width: 20px; height:auto"> B </p>
+      <hr/><svg><title>Cover</title><g><image xlink:href="../images/café x.gif"/></g></svg>
+      <svg><image href="../images/café x.gif"/><path d=""/></svg><svg><text>skip</text></svg>
+      <p id="end">done</p>''',
+        resources: {
+          'OPS/Images/café x.gif': [...'GIF89a'.codeUnits, 80, 0, 40, 0],
+        },
+      );
+      final chapter = b.chapter(0);
+      final blocks = chapter.blocks;
+      expect(blocks.length, 5);
+      final picture = (blocks.first as ImageBlock).image;
+      expect(picture.path, 'OPS/Images/café x.gif');
+      expect((picture.width, picture.height), (80.0, 40.0));
+      expect(b.imageSize(picture.path), (80, 40));
+      final paragraph = blocks[1] as TextBlock;
+      expect(paragraph.text, 'A \ufffc B');
+      expect(paragraph.images[2]!.path, picture.path);
+      expect(paragraph.images[2]!.width, 20);
+      expect(blocks[2], isA<RuleBlock>());
+      expect((blocks[3] as ImageBlock).image.path, picture.path);
+      expect(blocks.last.start, 9);
+      expect(chapter.anchors['end'], 9);
+    },
+  );
+}

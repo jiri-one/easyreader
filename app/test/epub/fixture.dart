@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:easyreader/epub/epub.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Buffer {
@@ -90,4 +91,36 @@ File archive(
     ..word(utf8.encode(comment).length)
     ..add(utf8.encode(comment));
   return File('${temp.path}/book.epub')..writeAsBytesSync(bytes.toBytes());
+}
+
+EpubBook openBook(
+  Object content, {
+  String version = '3.0',
+  String manifest = '',
+  String spine = '',
+  String metadata =
+      '<dc:title> Kniha &amp; já </dc:title><dc:language>cs-CZ</dc:language>',
+  Map<String, Object> resources = const {},
+}) {
+  final file = archive({
+    'mimetype': 'application/epub+zip',
+    'meta-inf/Container.xml': '''<container><rootfiles>
+      <rootfile full-path="missing.opf"/>
+      <rootfile full-path="OPS/package%20file.opf"/>
+      </rootfiles></container>''',
+    'OPS/package file.opf':
+        '''<package version="$version">
+     <metadata>$metadata</metadata>
+     <manifest>
+       <item href="text/Chapter%201.xhtml" id="ch1" media-type="application/xhtml+xml"/>
+       $manifest
+     </manifest>
+     <spine toc="ncx"><itemref idref="ch1"/>$spine</spine>
+    </package>''',
+    'OPS/Text/Chapter 1.xhtml': content,
+    ...resources,
+  });
+  final book = EpubBook.open(file.path);
+  addTearDown(book.close);
+  return book;
 }

@@ -1,0 +1,279 @@
+import 'dart:math';
+
+import 'css.dart';
+import 'format.dart';
+import 'list_marker.dart';
+import 'markup.dart';
+import 'model.dart';
+import 'package.dart';
+import 'paragraph.dart';
+import 'zip.dart';
+
+final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
+
+const _skip = {
+  'head',
+  'script',
+  'style',
+  'title',
+  'noscript',
+  'template',
+  'form',
+  'input',
+  'select',
+  'option',
+  'textarea',
+  'button',
+  'audio',
+  'video',
+  'canvas',
+  'iframe',
+  'object',
+  'embed',
+  'rp',
+};
+
+class _Frame extends Element {
+  _Frame(super.tag, super.attributes, super.parent);
+  late final Format format;
+  _Frame? plainChild;
+}
+
+class ChapterReader {
+  ChapterReader(this.book, this.path, this._sheets);
+
+  final EpubPackage book;
+  final String path;
+  final Map<String, StyleSheet> _sheets;
+  final _css = Cascade();
+  final _formatter = Formatter();
+  final _blocks = <Block>[];
+  final _anchors = <String, int>{};
+  final _frames = <_Frame>[];
+  final _lists = <ListMarker>[];
+  var _paragraph = Paragraph();
+  var _skipDepth = 0;
+  var _cells = -1;
+  var _top = 0.0;
+  var _break = false;
+  String? _marker;
+  var _svg = false;
+  InlineImage? _svgImage;
+
+  int get _offset => _blocks.isEmpty ? 0 : _blocks.last.end;
+  Format get _current => _frames.isEmpty ? const Format() : _frames.last.format;
+
+  Chapter read() {
+    final source = book.document(path);
+    _loadStyles(source);
+    scanMarkup(source, html: true, open: _open, close: _close, text: _text);
+    _flush();
+    return Chapter(blocks: _blocks, anchors: _anchors);
+  }
+
+  void _loadStyles(String source) {
+    final end = source.indexOf('</head>');
+    if (end < 0 && !_styleTag.hasMatch(source)) return;
+    final head = end < 0 || _styleTag.allMatches(source, end).isNotEmpty
+        ? source
+        : source.substring(0, end);
+    var style = false;
+    scanMarkup(
+      head,
+      html: true,
+      open: (tag, attrs) {
+        style = tag == 'style';
+        if (tag != 'link') return;
+        final href = attrs['href'];
+        if (href == null ||
+            (attrs['rel']?.toLowerCase() != 'stylesheet' &&
+                attrs['type'] != 'text/css')) {
+          return;
+        }
+        final sheet = book.zip.find(resolvePath(path, href));
+        if (sheet == null) return;
+        try {
+          _css.sheets.add(
+            _sheets.putIfAbsent(sheet, () => StyleSheet(book.document(sheet))),
+          );
+        } on Exception {
+          return;
+        }
+      },
+      text: (s) {
+        if (style) _css.sheets.add(StyleSheet(s));
+      },
+      close: (tag) {
+        if (tag == 'style') style = false;
+      },
+    );
+  }
+
+  void _anchor(Attributes attrs) {
+    final id = attrs['id'] ?? attrs['xml:id'];
+    final name = attrs['name'];
+    if (id == null && name == null) return;
+    final pos = _offset + _paragraph.position;
+    if (id != null && id.isNotEmpty) _anchors[id] ??= pos;
+    if (name != null && name.isNotEmpty) _anchors[name] ??= pos;
+  }
+
+  void _open(String tag, Attributes attrs) {
+    if (_skipDepth > 0) {
+      _anchor(attrs);
+      if (_svg) {
+        if (tag == 'image' && _svgImage == null) {
+          _svgImage = _image(attrs, const {});
+        } else if (tag != 'g' && tag != 'title' && tag != 'desc') {
+          _svg = false;
+        }
+      }
+      _skipDepth++;
+      return;
+    }
+    final parent = _frames.lastOrNull;
+    final previous = parent?.plainChild;
+    final reuse = attrs.isEmpty && previous != null && previous.tag == tag;
+    final frame = reuse ? previous : _Frame(tag, attrs, parent);
+    final css = reuse ? const <String, String>{} : _css.match(frame);
+    if (_skip.contains(tag) ||
+        attrs.containsKey('hidden') ||
+        attrs['aria-hidden'] == 'true' ||
+        css['display'] == 'none' ||
+        css['visibility'] == 'hidden' ||
+        tag == 'svg') {
+      _anchor(attrs);
+      _svg =
+          tag == 'svg' &&
+          css['display'] != 'none' &&
+          css['visibility'] != 'hidden' &&
+          !attrs.containsKey('hidden') &&
+          attrs['aria-hidden'] != 'true';
+      _skipDepth = 1;
+      return;
+    }
+
+    if (!reuse) {
+      final href = tag == 'a' ? attrs['href'] ?? attrs['xlink:href'] : null;
+      final link = href == null ? null : book.target(path, href.trim());
+      frame.format = _formatter.resolve(frame, _current, css, link);
+      if (attrs.isEmpty) parent?.plainChild = frame;
+    }
+    final format = frame.format;
+    if (format.isBlock) {
+      if (_cells < 0) {
+        _flush();
+        _top = max(_top, format.block.top);
+        _break |= format.block.breakBefore;
+      } else {
+        _paragraph.space(_current.inline);
+      }
+    }
+    _frames.add(frame);
+    if (tag == 'td' || tag == 'th') {
+      if (_cells > 0) _paragraph.cellSeparator();
+      if (_cells >= 0) _cells++;
+    }
+    _anchor(attrs);
+    switch (tag) {
+      case 'ol' || 'ul':
+        _lists.add(ListMarker(tag, attrs));
+      case 'li':
+        _marker = _lists.lastOrNull?.next(attrs) ?? '•';
+      case 'tr':
+        _cells = 0;
+      case 'hr':
+        if (_cells < 0) _blocks.add(RuleBlock(_offset, _takeStyle()));
+      case 'br':
+        _paragraph.lineBreak(format.inline);
+      case 'img' || 'image':
+        final image = _image(attrs, css);
+        if (image != null) {
+          _paragraph.image(image, format.inline);
+        } else if (attrs['alt'] != null) {
+          _text(attrs['alt']!);
+        }
+      case 'rt':
+        _text(' [');
+    }
+  }
+
+  InlineImage? _image(Attributes attrs, Map<String, String> css) {
+    final href = attrs['src'] ?? attrs['xlink:href'] ?? attrs['href'];
+    if (href == null) return null;
+    final file = book.zip.find(resolvePath(path, href.split('#').first.trim()));
+    if (file == null) return null;
+    return InlineImage(
+      file,
+      width: imageDimension(css['width'] ?? attrs['width']),
+      height: imageDimension(css['height'] ?? attrs['height']),
+    );
+  }
+
+  void _close(String tag) {
+    if (_skipDepth > 0) {
+      if (--_skipDepth == 0) {
+        if (_svg && _svgImage != null) {
+          _paragraph.image(_svgImage!, _current.inline);
+        }
+        _svg = false;
+        _svgImage = null;
+      }
+      return;
+    }
+    if (tag == 'rt') _text(']');
+    if (tag == 'tr') _cells = -1;
+    if (_current.isBlock) {
+      if (_cells < 0) {
+        final empty = _paragraph.isEmpty;
+        _flush();
+        if (empty && tag != 'hr') _top = max(_top, _current.block.bottom);
+        _break |= _current.breakAfter;
+      } else {
+        _paragraph.space(_current.inline);
+      }
+    }
+    if (tag == 'ol' || tag == 'ul') _lists.removeLast();
+    if (tag == 'li') _marker = null;
+    _frames.removeLast();
+  }
+
+  void _text(String text) {
+    if (_skipDepth > 0) return;
+    final format = _current;
+    _paragraph.text(text, format.inline, pre: format.block.preformatted);
+  }
+
+  BlockStyle _takeStyle() {
+    final base = _current.block;
+    final style = BlockStyle(
+      align: base.align,
+      indent: base.indent,
+      left: base.left,
+      right: base.right,
+      top: _top,
+      bottom: base.bottom,
+      marker: _marker,
+      breakBefore: _break,
+      keepWithNext: base.keepWithNext,
+      preformatted: base.preformatted,
+    );
+    _top = 0;
+    _marker = null;
+    _break = false;
+    return style;
+  }
+
+  void _flush() {
+    if (_paragraph.isEmpty) return;
+    final language = _current.language;
+    _blocks.add(
+      _paragraph.finish(
+        _offset,
+        _takeStyle(),
+        language == book.language ? null : language,
+      ),
+    );
+    _paragraph = Paragraph();
+  }
+}

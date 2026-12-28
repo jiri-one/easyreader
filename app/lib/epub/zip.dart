@@ -36,7 +36,8 @@ String? resolvePath(String base, String href) {
   final prefix = path.startsWith('/')
       ? ''
       : base.substring(0, base.lastIndexOf('/') + 1);
-  if (!path.contains('./') && !path.startsWith('/') && !path.contains('//')) {
+  if (!path.contains('/') ||
+      !path.contains('./') && !path.startsWith('/') && !path.contains('//')) {
     return prefix + path;
   }
   final parts = <String>[];

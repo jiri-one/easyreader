@@ -34,6 +34,7 @@ const blockTags = {
   'figcaption',
   'figure',
   'footer',
+  'form',
   'h1',
   'h2',
   'h3',
@@ -89,9 +90,11 @@ void scanMarkup(
   }
 
   void autoClose(String tag) {
-    if (tag == 'body') {
+    if (stack.isNotEmpty &&
+        (stack.last == 'head' || stack.last == 'title') &&
+        blockTags.contains(tag)) {
       final head = stack.lastIndexOf('head');
-      if (head != -1) pop(head);
+      pop(head == -1 ? stack.length - 1 : head);
     }
     if (blockTags.contains(tag)) {
       for (var i = stack.length - 1; i >= 0; i--) {
@@ -138,7 +141,7 @@ void scanMarkup(
       text(decodeEntities(source.substring(pos, lt)));
     }
     pos = lt + 1;
-    if (source.startsWith('!', pos)) {
+    if (pos < n && source.codeUnitAt(pos) == 33) {
       if (source.startsWith('!--', pos)) {
         final end = source.indexOf('-->', pos + 3);
         if (end < 0) break;
@@ -159,7 +162,7 @@ void scanMarkup(
       }
       continue;
     }
-    if (source.startsWith('?', pos)) {
+    if (pos < n && source.codeUnitAt(pos) == 63) {
       var end = source.indexOf('?>', pos);
       if (end < 0) end = source.indexOf('>', pos);
       if (end < 0) break;
