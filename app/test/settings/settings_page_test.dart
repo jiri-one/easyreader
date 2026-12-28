@@ -1,0 +1,187 @@
+import 'dart:io';
+
+import 'package:easyreader/core/json_file.dart';
+import 'package:easyreader/core/settings.dart';
+import 'package:easyreader/platform/host.dart';
+import 'package:easyreader/settings/about_page.dart';
+import 'package:easyreader/settings/fonts.dart';
+import 'package:easyreader/settings/sample.dart';
+import 'package:easyreader/settings/settings_page.dart';
+import 'package:easyreader/translate/easydict.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ui/test_app.dart';
+
+class _Dict extends Fake implements EasyDict {
+  _Dict({this.present = true});
+  final bool present;
+  @override
+  Future<EasyDictStatus?> status() async => present
+      ? const EasyDictStatus(
+          version: '2.0',
+          translation: {'en-cs': true, 'cs-en': false},
+        )
+      : null;
+}
+
+class _Host extends Host {
+  _Host({this.installed = false});
+  final bool installed;
+  @override
+  Future<bool> easyDictInstalled() async => installed;
+
+  @override
+  Future<List<String>> fontFamilies() async => ['Roboto', 'Literata', 'ABC'];
+  @override
+  Future<List<String>> fontFiles() async => [];
+}
+
+void main() {
+  late Directory folder;
+  late Settings settings;
+  setUp(() {
+    folder = Directory.systemTemp.createTempSync('settings-');
+    settings = Settings(JsonFile('${folder.path}/settings.json'));
+  });
+  tearDown(() => folder.deleteSync(recursive: true));
+
+  Future<void> start(
+    WidgetTester tester, {
+    double width = 674,
+    double height = 896,
+    String language = 'en',
+  }) async {
+    tester.view.physicalSize = Size(width, height);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final host = _Host();
+    await tester.pumpWidget(
+      testApp(
+        SettingsPage(
+          settings: settings,
+          fonts: Fonts(host),
+          easyDict: _Dict(),
+          defaultFolder: folder.path,
+          root: folder.path,
+          host: host,
+        ),
+        language: language,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'sets the reader style and status line, updates the sample, repeats only while held',
+    (tester) async {
+      await start(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.add).first),
+      );
+      await tester.pump(const Duration(milliseconds: 540));
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.up();
+      final size = settings.fontSize;
+      expect(size, greaterThan(12.5));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.fontSize, size);
+      expect(
+        tester.widget<Sample>(find.byType(Sample)).settings.fontSize,
+        size,
+      );
+      for (final index in [1, 2, 3]) {
+        await tester.tap(find.byIcon(Icons.add).at(index));
+        await tester.pump();
+      }
+      for (final title in [
+        'Italic',
+        'Justify text',
+        'Hyphenate words',
+        'Clock',
+        'Pages',
+        'Percent',
+      ]) {
+        await tester.tap(find.text(title));
+        await tester.pump();
+      }
+      final saved = Settings(JsonFile('${folder.path}/settings.json'));
+      expect(saved.fontWeight, 500);
+      expect(saved.lineHeight, 1.35);
+      expect(saved.margin, 2);
+      expect(saved.italic, isTrue);
+      expect(saved.justify, isFalse);
+      expect(saved.hyphenate, isFalse);
+      expect(saved.showClock || saved.showPages || saved.showPercent, isFalse);
+    },
+  );
+
+  testWidgets('combines installed and packaged fonts and applies a selection', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Font'));
+    await tester.pumpAndSettle();
+    for (final name in [...bundledFonts, 'ABC', 'Roboto']) {
+      expect(find.text(name), findsOneWidget);
+      expect(tester.widget<Text>(find.text(name)).style?.fontFamily, name);
+    }
+    await tester.tap(find.text('Bitter'));
+    await tester.pumpAndSettle();
+    expect(settings.fontFamily, 'Bitter');
+    expect(find.text('Bitter'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Czech controls are reachable on a narrow screen, with one status per direction',
+    (tester) async {
+      await start(tester, width: 400, height: 600, language: 'cs');
+      expect(find.text('Velikost'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      await tester.tap(find.text('O aplikaci'));
+      await tester.pumpAndSettle();
+      expect(find.text('EasyDict 2.0'), findsOneWidget);
+      expect(find.textContaining('Model chybí'), findsOneWidget);
+      expect(find.textContaining('Model je stažený'), findsOneWidget);
+      await tester.tap(find.text('Licence'));
+      await tester.pumpAndSettle();
+      for (final name in [
+        ...bundledFonts,
+        'EasyReader',
+        'Vzory pro dělení slov',
+      ]) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tester.tap(find.text('Literata'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
+    },
+  );
+
+  testWidgets('distinguishes an older EasyDict from a missing one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      testApp(
+        AboutPage(
+          easyDict: _Dict(present: false),
+          host: _Host(installed: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Update it'), findsOneWidget);
+  });
+
+  testWidgets('says when EasyDict is absent', (tester) async {
+    await tester.pumpWidget(
+      testApp(AboutPage(easyDict: _Dict(present: false), host: _Host())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not installed'), findsOneWidget);
+  });
+}

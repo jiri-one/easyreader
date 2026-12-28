@@ -81,7 +81,7 @@ class _EinkButtonState extends State<EinkButton> {
                 ? BoxDecoration(border: Border.all(width: _focus ? 3 : 1.5))
                 : null,
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: widget.child,
           ),
         ),
