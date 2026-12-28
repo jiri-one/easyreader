@@ -46,7 +46,7 @@ class PageIndex extends ChangeNotifier {
     if (saved != null) _restore(saved);
   }
 
-  static const _version = 1;
+  static const _version = 2;
   final Paginator _paginator;
   List<_Starts> get _chapters => _paginator._chapters;
   Book get _book => _paginator.book;
@@ -84,7 +84,7 @@ class PageIndex extends ChangeNotifier {
   }
 
   int get count {
-    final scale = _pagesPerWeight;
+    final scale = complete ? 0.0 : _pagesPerWeight;
     var n = 0;
     for (var i = 0; i < _chapters.length; i++) {
       n += _estimate(i, scale);
@@ -93,7 +93,7 @@ class PageIndex extends ChangeNotifier {
   }
 
   int numberOf(BookPosition position) {
-    final scale = _pagesPerWeight;
+    final scale = complete ? 0.0 : _pagesPerWeight;
     var n = 1;
     for (var i = 0; i < position.chapter; i++) {
       n += _estimate(i, scale);
@@ -140,7 +140,7 @@ class PageIndex extends ChangeNotifier {
       if (_cancelled) return;
       await _paginator._count(c, chapter, 0x7fffffff, slice, () => _cancelled);
       if (_cancelled) return;
-      if (!complete && notifications.elapsedMilliseconds > 200) {
+      if (notifications.elapsedMilliseconds > 200 && !complete) {
         notifyListeners();
         notifications.reset();
       }

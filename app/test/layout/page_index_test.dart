@@ -228,6 +228,44 @@ void main() {
     },
   );
 
+  test(
+    'a later language is loaded on demand and restored with the cache',
+    () async {
+      final book = TestBook([
+        (Blocks()..add('single')).chapter,
+        (Blocks()..add('an afternoon', language: 'en')).chapter,
+      ], language: 'cs');
+      const pageStyle = PageStyle(
+        family: 'Ahem',
+        fontSize: 10,
+        lineHeight: 1,
+        size: Size(70, 10),
+      );
+      final paginator = Paginator(book, pageStyle);
+      final index = PageIndex(paginator);
+      final first = paginator.page(
+        await paginator.pageStartAsync(BookPosition.start),
+      );
+      expect(book.reads, [0]);
+      final next = paginator.next(first)!;
+      first.dispose();
+      await index.build();
+      final second = paginator.page(next);
+      expect(second.end, 5);
+      second.dispose();
+      final restored = Paginator(book, pageStyle);
+      final cache = PageIndex(restored, saved: index.save());
+      expect(cache.startOf(3), const BookPosition(1, 5));
+      final again = restored.page(await restored.pageStartAsync(next));
+      expect(again.end, 5);
+      again.dispose();
+      cache.dispose();
+      restored.dispose();
+      index.dispose();
+      paginator.dispose();
+    },
+  );
+
   test('anchor offsets are resolved before finding the containing page', () {
     final b = Blocks()..add('First second third fourth fifth ' * 10);
     final book = TestBook([

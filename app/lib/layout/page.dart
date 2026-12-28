@@ -31,6 +31,16 @@ class Paginator {
   final Book book;
   final PageStyle style;
   final Widths _widths;
+  late final _ltr = _paragraphStyle(TextDirection.ltr);
+  late final _rtl = _paragraphStyle(TextDirection.rtl);
+
+  ParagraphStyle _paragraphStyle(TextDirection direction) => ParagraphStyle(
+    textDirection: direction,
+    textAlign: TextAlign.left,
+    fontFamily: style.family,
+    fontSize: style.fontSize,
+  );
+
   final List<_Starts> _chapters;
   final _patterns = <String, Hyphenator>{};
   final _loading = <String, Future<Hyphenator>>{};
@@ -188,7 +198,7 @@ class Paginator {
 class _Slice {
   final _clock = Stopwatch()..start();
 
-  bool get expired => _clock.elapsedMicroseconds >= 4800;
+  bool get expired => _clock.elapsedMicroseconds >= 4200;
 
   Future<void> yieldNow() async {
     await Future<void>.delayed(Duration.zero);

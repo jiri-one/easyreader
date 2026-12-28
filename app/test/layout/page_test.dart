@@ -127,6 +127,18 @@ void main() {
     );
   });
 
+  test(
+    'tightening gaps admits a whole word without stretching a final line',
+    () {
+      final b = Blocks()..add('ab cd ef gh');
+      final page = open(pages(b, width: 78));
+      expect(page.boxes(range(0, 8)).single.width, closeTo(78, 0.01));
+      expect(page.boxes(range(9, 11)).single.width, closeTo(20, 0.01));
+      final ragged = open(pages(b, width: 78, justify: false));
+      expect(ragged.boxes(range(0, 8)).length, 2);
+    },
+  );
+
   test('links and whole words are addressed in chapter positions', () {
     const link = LinkTarget(0, 'n');
     final b = Blocks()

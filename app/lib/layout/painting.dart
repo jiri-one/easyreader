@@ -72,7 +72,8 @@ class _Item {
       return;
     }
     final b = row.block;
-    final rtl = _rtl.hasMatch(b.text.substring(row.start, row.end));
+    final text = b.text.substring(row.start, row.end);
+    final rtl = _rtl.hasMatch(text);
     final alignment =
         b.style.align ??
         (style.justify ? BlockAlign.justify : BlockAlign.start);
@@ -81,16 +82,12 @@ class _Item {
         alignment == BlockAlign.justify &&
         !b.style.preformatted) {
       final extra = (row.available - row.width) / row.gaps;
-      if (extra > 0 && extra <= style.fontSize * 0.24) spacing = extra;
+      if (extra - 0.001 <=
+          max(style.fontSize * 0.2, style.fontSize - paginator._widths.space)) {
+        spacing = extra;
+      }
     }
-    final builder = ParagraphBuilder(
-      ParagraphStyle(
-        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-        textAlign: TextAlign.left,
-        fontFamily: style.family,
-        fontSize: style.fontSize,
-      ),
-    );
+    final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
     final marker = row.start == 0 ? b.style.marker : null;
     if (marker != null) {
       final prefix = '$marker\u2004';
@@ -127,7 +124,12 @@ class _Item {
         }
       }
       if (at < span.end) {
-        builder.addText(span.slice(at, span.end).replaceAll('\t', ' '));
+        final part = at == row.start && span.end == row.end && !span.small
+            ? text
+            : span.slice(at, span.end);
+        builder.addText(
+          b.style.preformatted ? part.replaceAll('\t', '\u2003') : part,
+        );
       }
       if (span.end == row.end && row.hyphen) builder.addText('-');
       builder.pop();
@@ -202,10 +204,14 @@ class _Item {
     final text = row.block.text;
     var start = row.start;
     var end = row.end;
-    while (start > 0 && _wordPart.hasMatch(text[start - 1])) {
+    while (start > 0 &&
+        row.start - start < 256 &&
+        _wordPart.hasMatch(text[start - 1])) {
       start--;
     }
-    while (end < text.length && _wordPart.hasMatch(text[end])) {
+    while (end < text.length &&
+        end - row.end < 256 &&
+        _wordPart.hasMatch(text[end])) {
       end++;
     }
     final result = <(Rect, TextRange)>[];

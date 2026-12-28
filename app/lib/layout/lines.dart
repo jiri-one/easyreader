@@ -72,6 +72,10 @@ class _Line {
   bool hyphen = false;
   int gaps = 0;
 
+  void finish(int end, int next, double width, int gaps, double height) {
+    stop(end, next, width, width > available ? gaps : 0, height);
+  }
+
   void stop(
     int end,
     int next,
@@ -100,6 +104,12 @@ class _Flow {
         : paginator._patterns[key];
     keepShort = key == 'cs' || key == 'sk';
     final em = style.fontSize;
+    final align =
+        block.style.align ??
+        (style.justify ? BlockAlign.justify : BlockAlign.start);
+    shrink = align == BlockAlign.justify && !block.style.preformatted
+        ? widths.space / 8
+        : 0;
     final marker = block.style.marker;
     final reserve = marker == null
         ? 0.0
@@ -121,6 +131,7 @@ class _Flow {
   late final bool keepShort;
   late double left;
   late double right;
+  late final double shrink;
 
   bool _keep(int i, int start) {
     final text = block.text;
@@ -139,7 +150,7 @@ class _Flow {
     final em = style.fontSize;
     final indent = start == 0 ? block.style.indent * em : 0.0;
     final x = (left + indent).clamp(0.0, max(0.0, right - em)).toDouble();
-    final limit = right - x;
+    var limit = right - x;
     var height = em * style.lineHeight;
     final result = _Line(block, start, x, limit, height);
     var used = 0.0;
@@ -156,7 +167,7 @@ class _Flow {
     while (i < n) {
       final c = text.codeUnitAt(i);
       if (_newLine(c)) {
-        result.stop(i, i + 1, used, 0, height);
+        result.finish(i, i + 1, used, gaps, height);
         return result;
       }
       if (i == span.end) {
@@ -166,11 +177,15 @@ class _Flow {
       final space = _gap(c);
       if (space && !block.style.preformatted) {
         if (i + 1 == n || _newLine(text.codeUnitAt(i + 1))) {
-          result.stop(i, i + 2, used, 0, height);
+          result.finish(i, i + 2, used, gaps, height);
           return result;
         }
         if (i > start && !_keep(i, start)) {
-          result.stop(i, i + 1, used, gaps, height);
+          if (previous == 32 && c == 32 && result.next == i) {
+            result.next = i + 1;
+          } else {
+            result.stop(i, i + 1, used, gaps, height);
+          }
         }
       } else if (i > start &&
           (_dash(previous) ||
@@ -194,13 +209,13 @@ class _Flow {
         final image = block.images[i];
         final size = image == null
             ? Size.zero
-            : paginator._imageSize(image, limit);
+            : paginator._imageSize(image, result.available);
         w = size.width;
         h = max(h, size.height);
       } else if (c == 0x200b) {
         w = 0;
       } else if (c == 9) {
-        w = table.whole(' ');
+        w = table.whole('\u2003');
       } else {
         if ((i == word || i == span.start) && !space && !_cjk(c)) {
           end = _complexEnd(text, i, span.end);
@@ -214,7 +229,7 @@ class _Flow {
             !space &&
             word >= span.start &&
             i >= word + 2 &&
-            _divide(result, span, table, word, i, beforeWord, gaps, h)) {
+            _divide(result, span, table, word, i, beforeWord, gaps, h, limit)) {
           return result;
         }
         if (result.next > 0) return result;
@@ -229,7 +244,7 @@ class _Flow {
             (_closing.contains(text[i]) || _opening.contains(text[last]))) {
           result.stop(last, last, beforeLast, 0, height);
         } else {
-          result.stop(i, i, used, 0, height);
+          result.finish(i, i, used, gaps, height);
         }
         return result;
       }
@@ -242,10 +257,13 @@ class _Flow {
       if (space) {
         if (block.style.preformatted) result.stop(i, i, used, 0, height);
         word = i;
-        if (c == 32) gaps++;
+        if (c == 32 && (last == start || text.codeUnitAt(last - 1) != 32)) {
+          gaps++;
+          limit += shrink;
+        }
       }
     }
-    result.stop(n, n, used, 0, height);
+    result.finish(n, n, used, gaps, height);
     return result;
   }
 
@@ -258,6 +276,7 @@ class _Flow {
     double width,
     int gaps,
     double height,
+    double limit,
   ) {
     final text = block.text;
     if (overflow - start > 64) return false;
@@ -285,8 +304,8 @@ class _Flow {
       while (i < cut) {
         width += span.advance(table, i++);
       }
-      final total = width + table.hyphen;
-      if (total > line.available + 0.001) break;
+      final total = width + table.hyphenAfter(text.codeUnitAt(cut - 1));
+      if (total > limit + 0.001) break;
       line.stop(cut, cut, total, gaps, height, hyphen: true);
       found = true;
     }
