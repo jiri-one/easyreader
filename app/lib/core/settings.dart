@@ -16,8 +16,15 @@ class Settings extends ChangeNotifier {
   String? get appLanguage => _get('appLanguage', null);
   set appLanguage(String? value) => _set('appLanguage', value);
 
-  String get fontFamily => _get('fontFamily', 'Literata');
-  set fontFamily(String value) => _set('fontFamily', value);
+  // Used for this run only, when the chosen font cannot be loaded.
+  String? fontFallback;
+
+  String get fontFamily => fontFallback ?? _get('fontFamily', 'Literata');
+  set fontFamily(String value) {
+    if (fontFallback != null) _values.remove('fontFamily');
+    fontFallback = null;
+    _set('fontFamily', value);
+  }
 
   // Store points so the physical size survives a change of screen.
   double get fontSize => _get<num>('fontSize', 12).toDouble();
