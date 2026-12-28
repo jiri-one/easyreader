@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=EasyReader
+Comment=Read EPUB books
+Comment[cs]=Čtení knih EPUB
+Exec=easyreader %f
+TryExec=easyreader
+MimeType=application/epub+zip;
+Icon=one.jiri.easyreader
+Terminal=false
+Categories=Office;Viewer;
+Keywords=EPUB;book;reader;knihy;čtečka;
+StartupNotify=false
+StartupWMClass=one.jiri.easyreader
