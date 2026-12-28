@@ -22,7 +22,7 @@ class EinkButton extends StatefulWidget {
   State<EinkButton> createState() => _EinkButtonState();
 }
 
-class _EinkButtonState extends State<EinkButton> {
+class _EinkButtonState extends State<EinkButton> with WidgetsBindingObserver {
   bool _focus = false;
   Timer? _timer;
 
@@ -36,15 +36,25 @@ class _EinkButtonState extends State<EinkButton> {
   };
 
   void _start(LongPressStartDetails details) {
-    widget.onPressed?.call();
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(milliseconds: 125), (_) {
       widget.onPressed?.call();
     });
+    widget.onPressed?.call();
   }
 
   void _stop() {
-    _timer?.cancel();
+    if (_timer == null) return;
+    WidgetsBinding.instance.removeObserver(this);
+    _timer!.cancel();
     _timer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _stop();
   }
 
   @override
