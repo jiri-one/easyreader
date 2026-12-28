@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:easyreader/core/units.dart';
+import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/platform/host.dart';
 import 'package:easyreader/reader/reader_gestures.dart';
 import 'package:easyreader/translate/easydict.dart';
@@ -374,6 +375,41 @@ void main() {
     expect(s.number, 1);
   });
 
+  testWidgets('keys, swipes and taps cross a slow chapter in order', (
+    tester,
+  ) async {
+    final s = Screen(TestReader());
+    await s.show(tester);
+    final c = s.reader.controller;
+    await c.jump(const LinkTarget(1));
+    await tester.pumpAndSettle();
+    final slow = Completer<void>();
+    s.reader.beforeLayout = (_) => slow.future;
+    final pages = <int>[];
+    c.addListener(() => pages.add(c.pageNumber));
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.dragFrom(left, const Offset(100, 0));
+    await tester.tapAt(right);
+    expect(pages, isEmpty);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(pages, [3, 2, 1, 2]);
+    expect(s.reader.pages.last.start, s.reader.book.third.offset);
+  });
+
+  testWidgets('a jump drops a held key repeat', (tester) async {
+    final s = Screen(TestReader());
+    await s.show(tester);
+    const key = LogicalKeyboardKey.pageDown;
+    await tester.sendKeyDownEvent(key);
+    await tester.sendKeyRepeatEvent(key);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    await tester.sendKeyUpEvent(key);
+    expect(s.number, 1);
+  });
+
   testWidgets(
     'held keys advance once per frame and release discards a pending repeat',
     (tester) async {
@@ -570,6 +606,18 @@ void main() {
       expect(calls.last, 'SystemUiMode.edgeToEdge');
     },
   );
+
+  testWidgets('a held page key only dismisses the hint', (tester) async {
+    final s = Screen(TestReader());
+    await s.show(tester, hint: true);
+    const key = LogicalKeyboardKey.pageDown;
+    await tester.sendKeyDownEvent(key);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderHint), findsNothing);
+    await tester.sendKeyRepeatEvent(key);
+    await tester.sendKeyUpEvent(key);
+    expect(s.number, 1);
+  });
 
   testWidgets('first book shows the one-time hint', (tester) async {
     final s = Screen(TestReader());

@@ -44,6 +44,7 @@ class ReaderController extends ChangeNotifier {
   ReaderFailure? _failure;
   BookPosition _position = BookPosition.start;
   String? _unsavedBookId;
+  Completer<void>? _lastTurn;
   int _revision = 0;
   int _number = 1;
   int _count = 1;
@@ -139,31 +140,41 @@ class ReaderController extends ChangeNotifier {
 
   Future<void> turn(int direction) async {
     if (!_ready || direction == 0) return;
-    final revision = ++_revision;
-    final page = _page!;
-    final paginator = _paginator!;
+    final previous = _lastTurn;
+    final revision = previous == null ? ++_revision : _revision;
+    Completer<void>? done;
     try {
+      if (previous != null) {
+        done = _lastTurn = Completer<void>();
+        await previous.future;
+        if (_revision != revision) return;
+      }
       if (direction > 0 && _next != null) {
         _show(_next!, turn: 1);
         return;
       }
+      final page = _page!;
+      final paginator = _paginator!;
       BookPosition? start;
       if (direction < 0 && page.start == 0 && page.chapter > 0) {
-        start = await paginator.pageStartAsync(
-          BookPosition(page.chapter - 1, 0x7fffffff),
-        );
+        start = BookPosition(page.chapter - 1, 0x7fffffff);
       } else {
         start = direction > 0 ? paginator.next(page) : paginator.previous(page);
         if (start == null) return;
-        if (start.chapter != page.chapter) {
-          start = await paginator.pageStartAsync(start);
-        }
       }
-      if (_revision == revision) {
-        _show(paginator.page(start), turn: direction.sign);
+      if (start.chapter != page.chapter) {
+        done ??= _lastTurn = Completer<void>();
+        start = await paginator.pageStartAsync(start);
+        if (_revision != revision) return;
       }
+      _show(paginator.page(start), turn: direction.sign);
     } catch (error) {
       if (_revision == revision) _fail(error);
+    } finally {
+      if (done != null) {
+        if (_lastTurn == done) _lastTurn = null;
+        done.complete();
+      }
     }
   }
 
@@ -214,6 +225,7 @@ class ReaderController extends ChangeNotifier {
 
   Future<void> _go(BookPosition target, {bool returning = false}) async {
     if (!_ready) return;
+    _lastTurn = null;
     final revision = ++_revision;
     final paginator = _paginator!;
     try {
@@ -304,6 +316,7 @@ class ReaderController extends ChangeNotifier {
   }
 
   void _releaseLayout() {
+    _lastTurn = null;
     _next?.dispose();
     _next = null;
     _index?.dispose();

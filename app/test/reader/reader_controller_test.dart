@@ -36,10 +36,11 @@ void main() {
       expect(r.store.last!.position, BookPosition.start);
       await c.turn(-1);
       expect(c.pageNumber, 1);
-      await c.turn(1);
+      final turn = c.turn(1);
+      expect(c.page, r.pages.last);
+      await turn;
       expect(r.pages.length, 2);
       expect(r.pages.first.disposed, true);
-      expect(c.page, r.pages.last);
       expect(r.store.last!.position, BookPosition.start);
       await paint(tester);
       expect(r.store.last!.position, r.book.second);
@@ -58,6 +59,42 @@ void main() {
       expect(c.position, const BookPosition(2, 0));
     },
   );
+
+  testWidgets('a jump, reflow or close drops waiting turns', (tester) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    for (final action in ['jump', 'reflow', 'close']) {
+      await c.jump(const LinkTarget(1));
+      final slow = Completer<void>();
+      r.beforeLayout = (p) async {
+        if (p.chapter == 0 && p.offset > 0) await slow.future;
+      };
+      final turns = [c.turn(-1), c.turn(1)];
+      switch (action) {
+        case 'jump':
+          await c.home();
+        case 'reflow':
+          await c.layout(
+            PageStyle(
+              family: normal.family,
+              fontSize: 22,
+              hyphenate: false,
+              size: normal.size,
+            ),
+          );
+        case 'close':
+          c.dispose();
+          r.controller = r.create();
+      }
+      final page = c.page;
+      slow.complete();
+      await Future.wait(turns);
+      expect(c.page, page, reason: action);
+      expect(c.failure, isNull);
+    }
+  });
 
   testWidgets('a failed save can be retried without another turn', (
     tester,

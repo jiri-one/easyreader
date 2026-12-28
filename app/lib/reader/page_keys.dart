@@ -9,7 +9,7 @@ class PageKeys {
   final Future<void> Function(int) turn;
   LogicalKeyboardKey? _held;
   int? _repeat;
-  bool _painting = false;
+  Future<void>? _painting;
 
   bool handle(KeyEvent event) {
     final key = event.logicalKey;
@@ -24,7 +24,7 @@ class PageKeys {
       _repeat = null;
       _turn(direction);
     } else if (key == _held) {
-      if (_painting) {
+      if (_painting != null) {
         _repeat = direction;
       } else {
         _turn(direction);
@@ -34,11 +34,12 @@ class PageKeys {
   }
 
   Future<void> _turn(int direction) async {
-    _painting = true;
-    await turn(direction);
+    final pending = _painting = turn(direction);
+    await pending;
     final scheduler = SchedulerBinding.instance;
     if (scheduler.hasScheduledFrame) await scheduler.endOfFrame;
-    _painting = false;
+    if (_painting != pending) return;
+    _painting = null;
     if (_repeat case final next?) {
       _repeat = null;
       _turn(next);

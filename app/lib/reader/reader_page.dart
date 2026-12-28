@@ -123,6 +123,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _apply() {
     if (!_active || _size.isEmpty) return;
+    _keys.stop();
     final s = _settings;
     _margin = min(millimetres(s.margin), _size.shortestSide / 3);
     _statusHeight = StatusLine.heightFor(s);
@@ -193,6 +194,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     if (_hint || _menu || _selection != null) {
       _dismiss();
     } else if (_reader.canGoBack && _reader.failure == null) {
+      _keys.stop();
       unawaited(_reader.back());
     } else {
       _books();
@@ -225,6 +227,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   Future<void> _turn(int direction) async {
     if (_hint) {
+      _keys.stop();
       _dismiss();
       return;
     }
@@ -241,6 +244,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   }
 
   void _edge(bool first) {
+    _keys.stop();
     if (_selection?.panel != null) {
       unawaited(_turn(first ? -0x7fffffff : 0x7fffffff));
     } else {
@@ -304,6 +308,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _showMenu();
     } else if (_reader.page?.linkAt(_local(point), slop: 6)
         case final target?) {
+      _keys.stop();
       unawaited(_reader.jump(target));
     } else {
       unawaited(_turn(point.dx < _size.width / 2 ? -1 : 1));
