@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:easyreader/core/units.dart';
-import 'package:easyreader/l10n/app_localizations.dart';
 import 'package:easyreader/platform/host.dart';
 import 'package:easyreader/translate/easydict.dart';
 import 'package:easyreader/reader/reader_menu.dart';
@@ -10,13 +9,13 @@ import 'package:easyreader/reader/reader_page.dart';
 import 'package:easyreader/reader/status_line.dart';
 import 'package:easyreader/translate/translation_panel.dart';
 import 'package:easyreader/ui/button.dart';
-import 'package:easyreader/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../translate/fake_dictionary.dart';
+import '../ui/test_app.dart';
 import 'fakes.dart';
 
 const viewport = Size(674, 896);
@@ -62,12 +61,8 @@ class Screen {
     addTearDown(tester.view.resetPhysicalSize);
     reader.settings.hintShown = !hint;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: einkTheme(),
-        locale: Locale(locale),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: ReaderPage(
+      testApp(
+        ReaderPage(
           controller: reader.controller,
           easyDict: dict,
           host: host,
@@ -80,6 +75,7 @@ class Screen {
             reader.settings.fontSize += 2;
           },
         ),
+        language: locale,
       ),
     );
     await tester.pumpAndSettle();
@@ -114,6 +110,21 @@ void main() {
         const PointerScrollEvent(position: right, scrollDelta: Offset(0, -20)),
       );
       expect(s.number, 1);
+    },
+  );
+
+  testWidgets(
+    'one tap paints one page in one frame and the book edge stays idle',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      await tester.tapAt(left);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.tapAt(right);
+      expect(s.number, 2);
+      await tester.pump();
+      expect(s.page.paints, 1);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     },
   );
 
@@ -373,6 +384,7 @@ void main() {
   ) async {
     final r = TestReader()..counting = Completer<void>();
     final s = Screen(r);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
     addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
     await s.show(tester);

@@ -58,40 +58,36 @@ class _Clock extends StatefulWidget {
 }
 
 class _ClockState extends State<_Clock> with WidgetsBindingObserver {
-  DateTime _time = DateTime.now();
+  final _format = DateFormat('HH:mm');
+  late String _time;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      _schedule();
-    }
+    _time = _readClock();
   }
 
-  void _schedule() {
-    _timer?.cancel();
-    final remainder =
-        _time.millisecondsSinceEpoch % Duration.millisecondsPerMinute;
-    _timer = Timer(
-      Duration(milliseconds: Duration.millisecondsPerMinute - remainder),
-      _tick,
-    );
+  String _readClock() {
+    final now = DateTime.now();
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      const minute = Duration.millisecondsPerMinute;
+      final remaining = minute - now.millisecondsSinceEpoch % minute;
+      _timer = Timer(Duration(milliseconds: remaining), _tick);
+    }
+    return _format.format(now);
   }
 
   void _tick() {
-    setState(() => _time = DateTime.now());
-    _schedule();
+    final time = _readClock();
+    if (time != _time) setState(() => _time = time);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _tick();
-    } else {
-      _timer?.cancel();
-    }
+    _timer?.cancel();
+    if (state == AppLifecycleState.resumed) _tick();
   }
 
   @override
@@ -102,5 +98,5 @@ class _ClockState extends State<_Clock> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Text(DateFormat('HH:mm').format(_time));
+  Widget build(BuildContext context) => Text(_time);
 }

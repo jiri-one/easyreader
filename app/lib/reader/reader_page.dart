@@ -32,7 +32,7 @@ class ReaderPage extends StatefulWidget {
     required this.onContents,
     required this.onSettings,
     this.host = const Host(),
-    this.easyDict,
+    required this.easyDict,
   });
 
   final ReaderController controller;
@@ -40,7 +40,7 @@ class ReaderPage extends StatefulWidget {
   final Future<void> Function(ReaderController) onContents;
   final Future<void> Function() onSettings;
   final Host host;
-  final EasyDict? easyDict;
+  final EasyDict easyDict;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -50,7 +50,6 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _focus = FocusNode(skipTraversal: true);
   final _panel = GlobalKey<TranslationPanelState>();
   late final _keys = PageKeys(_turn);
-  late EasyDict _dict;
   ReaderController get _reader => widget.controller;
   Settings get _settings => _reader.settings;
   Size _size = Size.zero;
@@ -71,7 +70,6 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   }
 
   void _attach() {
-    _dict = widget.easyDict ?? createEasyDict();
     _reader.addListener(_changed);
     _settings.addListener(_settingsChanged);
     if (_reader.page != null) _firstPage();
@@ -82,8 +80,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     old.controller.settings.removeListener(_settingsChanged);
     _keys.stop();
     _clearSelection();
-    if (_opened) _warm(false);
-    if (old.easyDict == null) _dict.dispose();
+    if (_opened) _warm(old.easyDict, false);
     _opened = _menu = _hint = false;
   }
 
@@ -125,9 +122,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     }
   }
 
-  void _warm(bool active) {
-    if (_dict case final EasyDictClient client) {
-      unawaited(client.setReading(active));
+  void _warm(EasyDict dict, bool active) {
+    if (dict is EasyDictClient) {
+      unawaited(dict.setReading(active));
     }
   }
 
@@ -150,7 +147,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _firstPage() {
     _opened = true;
-    _warm(true);
+    _warm(widget.easyDict, true);
     if (!_settings.hintShown) {
       _hint = true;
       final settings = _settings;
@@ -163,11 +160,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _changed() {
     if (_reader.page != null && !_opened) _firstPage();
     if (_reader.failure != null && _opened) {
-      _warm(false);
+      _warm(widget.easyDict, false);
       _opened = false;
     }
-    if (_selection?.page != _reader.page) _clearSelection();
-    setState(() {});
+    if (_selection != null && _selection!.page != _reader.page) {
+      _clearSelection();
+    }
   }
 
   @override
@@ -228,7 +226,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _contents() => _open(() => widget.onContents(_reader));
 
   void _showMenu() {
-    if (_selection != null || _hint) return;
+    if (_menu || _selection != null || _hint) return;
     setState(() => _menu = true);
   }
 
@@ -329,7 +327,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _selection = ReaderSelection(
         page,
         range,
-        _dict,
+        widget.easyDict,
         _reader.book?.language,
         widget.host,
       );
@@ -361,13 +359,16 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         onKeyEvent: _key,
         child: Scaffold(
           resizeToAvoidBottomInset: false,
-          body: switch (_reader.failure) {
-            final error? => _error(error),
-            null =>
-              _reader.page == null
-                  ? const SizedBox.expand()
-                  : _body(_reader.page!),
-          },
+          body: ListenableBuilder(
+            listenable: _reader,
+            builder: (_, _) => switch (_reader.failure) {
+              final error? => _error(error),
+              null =>
+                _reader.page == null
+                    ? const SizedBox.expand()
+                    : _body(_reader.page!),
+            },
+          ),
         ),
       ),
     );
