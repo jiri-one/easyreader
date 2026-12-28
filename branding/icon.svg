@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="256" height="256">
+  <title>EasyReader</title>
+  <rect id="background" width="108" height="108" rx="12" fill="white"/>
+  <g id="book" fill="black">
+    <path d="M19 19q17-2 32 8v49q-15-9-32-7zM57 27q15-10 32-8v50q-17-2-32 7z"/>
+    <path d="M8 29h6v45q21-2 40 9 19-11 40-9V29h6v52q-25-3-43 9h-6Q33 78 8 81z"/>
+    <path fill="white" d="M69 18h11v27l-5.5-5-5.5 5z"/>
+  </g>
+</svg>
