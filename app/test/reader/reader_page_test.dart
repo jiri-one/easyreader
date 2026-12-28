@@ -225,7 +225,7 @@ void main() {
     (tester) async {
       final s = Screen(TestReader(text: 'word\n' * 24));
       await s.show(tester);
-      for (final (first, last) in [(0, 15), (9, 20), (0, 23)]) {
+      for (final (first, last) in [(0, 15), (9, 20)]) {
         final gesture = await tester.startGesture(
           s.point(last * 5, last * 5 + 4),
         );

@@ -47,7 +47,6 @@ class ReaderPage extends StatefulWidget {
 
 class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _focus = FocusNode(skipTraversal: true);
-  final _gestures = GlobalKey();
   final _panel = GlobalKey<TranslationPanelState>();
   late final _keys = PageKeys(_turn);
   ReaderController get _reader => widget.controller;
@@ -369,7 +368,6 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   }
 
   Widget _book(PageLayout page) => ReaderGestures(
-    key: _gestures,
     onTap: _tap,
     onTurn: _turn,
     onMenu: _showMenu,
@@ -406,33 +404,19 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   Widget _body(PageLayout page) {
     final panel = _selection?.panel;
     var top = false;
-    var fit = false;
     var limit = _size.height * .45;
     if (_selection?.bounds case final bounds?) {
       final above = _margin + bounds.top;
       final below = _size.height - _margin - bounds.bottom;
       top = above > below - _statusHeight;
-      final space = top ? above : below;
-      limit = min(limit, max(96.0, space));
-      fit = space < limit;
+      limit = min(limit, max(_size.height * .3, top ? above : below));
     }
     return Listener(
       onPointerSignal: _scroll,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (fit) ...[
-            // A full-page selection leaves no room even for one translated line.
-            GestureDetector(behavior: HitTestBehavior.opaque, onTap: _dismiss),
-            Positioned.fill(
-              top: top ? limit : 0,
-              bottom: top ? 0 : limit,
-              child: FittedBox(
-                child: SizedBox.fromSize(size: _size, child: _book(page)),
-              ),
-            ),
-          ] else
-            _book(page),
+          _book(page),
           if (_menu)
             Positioned(
               left: 0,

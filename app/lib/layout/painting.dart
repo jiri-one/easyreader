@@ -78,10 +78,7 @@ class _Item {
     var spacing = 0.0;
     if (row.gaps > 0) {
       final extra = (row.available - row.width) / row.gaps;
-      if (extra - 0.001 <=
-          max(style.fontSize * 0.2, style.fontSize - paginator._widths.space)) {
-        spacing = extra;
-      }
+      if (extra <= style.fontSize * 2) spacing = extra;
     }
     final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
     final marker = row.start == 0 ? b.style.marker : null;

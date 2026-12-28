@@ -118,7 +118,7 @@ void main() {
     final boxes = page.boxes(range(0, 23));
     expect(boxes.map((b) => b.width.round()), [72, 70, 70]);
     expect(
-      open(pages(b, width: 75)).boxes(range(0, 7)).single.width,
+      open(pages(b, width: 95)).boxes(range(0, 7)).single.width,
       closeTo(70, 0.01),
     );
     expect(
