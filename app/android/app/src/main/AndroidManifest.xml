@@ -45,17 +45,51 @@
                 <data android:scheme="file"/>
                 <data android:host="*"/>
                 <data android:mimeType="*/*"/>
+                <!-- Before API 31, .* stops at the first dot and never backtracks. -->
                 <data android:pathPattern=".*\\.epub"/>
                 <data android:pathPattern=".*\\..*\\.epub"/>
                 <data android:pathPattern=".*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
                 <data android:pathPattern=".*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
                 <data android:pathSuffix=".epub"/>
                 <data android:pathSuffix=".EPUB"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="file" android:host="*" android:pathPattern=".*\\.epub"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:host="*"/>
+                <data android:pathPattern=".*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\..*\\.epub"/>
+                <data android:pathPattern=".*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\..*\\.EPUB"/>
+                <data android:pathSuffix=".epub"/>
+                <data android:pathSuffix=".EPUB"/>
             </intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2"/>
