@@ -266,7 +266,7 @@ abstract class AppLocalizations {
   /// No description provided for @hint.
   ///
   /// In en, this message translates to:
-  /// **'Tap the right half to turn the page, the left half to go back.\n\nHold a word to translate it. Keep holding and drag to translate more text.\n\nTap the top edge for books, contents and fonts.'**
+  /// **'Tap the right half to turn the page, the left half to go back.\n\nHold a word to translate it. Keep holding and drag to translate more text.\n\nTap the top edge for books, contents and settings.'**
   String get hint;
 
   /// No description provided for @hyphenate.
@@ -424,6 +424,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Line at the bottom'**
   String get statusLine;
+
+  /// No description provided for @statusOnTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom line only on tap'**
+  String get statusOnTap;
 
   /// No description provided for @systemLanguage.
   ///

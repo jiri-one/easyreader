@@ -99,7 +99,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get hint =>
-      'Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržte prst na slově a zobrazí se jeho překlad. Tažením dál vyberete delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.';
+      'Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržte prst na slově a zobrazí se jeho překlad. Tažením dál vyberete delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a nastavení.';
 
   @override
   String get hyphenate => 'Dělit slova';
@@ -179,6 +179,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get statusLine => 'Řádek dole';
+
+  @override
+  String get statusOnTap => 'Řádek dole jen po klepnutí';
 
   @override
   String get systemLanguage => 'Podle systému';

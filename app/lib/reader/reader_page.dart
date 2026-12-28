@@ -45,6 +45,8 @@ class ReaderPage extends StatefulWidget {
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
+enum _Bar { menu, status }
+
 class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _focus = FocusNode(skipTraversal: true);
   final _panel = GlobalKey<TranslationPanelState>();
@@ -57,8 +59,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   ReaderSelection? _selection;
   bool _active = true;
   bool _opened = false;
-  bool _menu = false;
   bool _hint = false;
+  _Bar? _bar;
 
   @override
   void initState() {
@@ -80,7 +82,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     _keys.stop();
     _clearSelection();
     if (_opened) unawaited(old.easyDict.setReading(false));
-    _opened = _menu = _hint = false;
+    _opened = _hint = false;
+    _bar = null;
   }
 
   @override
@@ -179,7 +182,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _dismiss() {
     _focus.requestFocus();
     setState(() {
-      _menu = _hint = false;
+      _hint = false;
+      _bar = null;
       _clearSelection();
     });
   }
@@ -191,7 +195,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   }
 
   void _back() {
-    if (_hint || _menu || _selection != null) {
+    if (_hint || _bar != null || _selection != null) {
       _dismiss();
     } else if (_reader.canGoBack && _reader.failure == null) {
       _keys.stop();
@@ -220,10 +224,12 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _contents() => _open(() => widget.onContents(_reader));
 
-  void _showMenu() {
-    if (_menu || _selection != null || _hint) return;
-    setState(() => _menu = true);
+  void _show(_Bar bar) {
+    if (_selection == null && !_hint) setState(() => _bar = bar);
   }
+
+  bool get _statusHidden =>
+      _settings.statusOnTap && StatusLine.wanted(_settings);
 
   Future<void> _turn(int direction) async {
     if (_hint) {
@@ -239,7 +245,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       return;
     }
     if (_selection != null) return;
-    if (_menu) _dismiss();
+    if (_bar != null) _dismiss();
     await _reader.turn(direction);
   }
 
@@ -280,7 +286,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           _edge(false);
         case LogicalKeyboardKey.f10:
         case LogicalKeyboardKey.keyM:
-          _menu ? _dismiss() : _showMenu();
+          _bar == _Bar.menu ? _dismiss() : _show(_Bar.menu);
+        case LogicalKeyboardKey.keyI when _statusHidden:
+          _bar == _Bar.status ? _dismiss() : _show(_Bar.status);
         case LogicalKeyboardKey.keyT:
           _contents();
         case LogicalKeyboardKey.add:
@@ -302,17 +310,25 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   Offset _local(Offset point) => point - Offset(_margin, _margin);
 
   void _tap(Offset point) {
-    if (_selection != null || _menu) {
+    if (_selection != null || _bar != null) {
       _dismiss();
       return;
     }
-    final top = point.dy < _size.height / 10;
-    final target = _reader.page?.linkAt(_local(point), slop: top ? 0 : 6);
+    final edge = _size.height / 10;
+    final bar = point.dy < edge
+        ? _Bar.menu
+        : point.dy >= _size.height - edge && _statusHidden
+        ? _Bar.status
+        : null;
+    final target = _reader.page?.linkAt(
+      _local(point),
+      slop: bar == null ? 6 : 0,
+    );
     if (target != null) {
       _keys.stop();
       unawaited(_reader.jump(target));
-    } else if (top) {
-      _showMenu();
+    } else if (bar != null) {
+      _show(bar);
     } else {
       unawaited(_turn(point.dx < _size.width / 2 ? -1 : 1));
     }
@@ -320,7 +336,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   bool _hold(Offset point) {
     final page = _reader.page;
-    if (page == null || _menu || _hint) return false;
+    if (page == null || _bar != null || _hint) return false;
     final range = page.wordAt(_local(point), slop: 16);
     if (range == null) return false;
     setState(() {
@@ -378,8 +394,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   Widget _book(PageLayout page) => ReaderGestures(
     onTap: _tap,
     onTurn: _turn,
-    onMenu: _showMenu,
-    onHold: _menu ? null : _hold,
+    onMenu: () => _show(_Bar.menu),
+    onHold: _bar == null ? _hold : null,
     onExtend: _extend,
     onRelease: () => setState(() => _selection?.release()),
     onCancel: _dismiss,
@@ -423,7 +439,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         fit: StackFit.expand,
         children: [
           _book(page),
-          if (_menu)
+          if (_bar == _Bar.menu)
             Positioned(
               left: 0,
               right: 0,
@@ -433,6 +449,29 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 onBooks: _books,
                 onContents: _contents,
                 onSettings: () => _open(widget.onSettings),
+              ),
+            ),
+          if (_bar == _Bar.status)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(width: 1.5)),
+                  ),
+                  child: StatusLine(
+                    controller: _reader,
+                    active: _active,
+                    size: 11,
+                  ),
+                ),
               ),
             ),
           if (panel != null)

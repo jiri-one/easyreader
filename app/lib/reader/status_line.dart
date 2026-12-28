@@ -8,26 +8,38 @@ import '../core/units.dart';
 import 'reader_controller.dart';
 
 class StatusLine extends StatelessWidget {
-  const StatusLine({super.key, required this.controller, required this.active});
+  const StatusLine({
+    super.key,
+    required this.controller,
+    required this.active,
+    this.size = 8,
+  });
 
   final ReaderController controller;
   final bool active;
+  final double size;
+
+  static bool wanted(Settings settings) =>
+      settings.showClock || settings.showPages || settings.showPercent;
 
   static double heightFor(Settings settings) =>
-      settings.showClock || settings.showPages || settings.showPercent
-      ? points(8) * 1.3
-      : 0;
+      wanted(settings) && !settings.statusOnTap ? _height(8) : 0;
+
+  static double _height(double size) => points(size) * 1.3;
 
   @override
   Widget build(BuildContext context) {
     final s = controller.settings;
     final prefix = controller.counted ? '' : '~';
     return SizedBox(
-      height: heightFor(s),
+      height: _height(size),
       child: MediaQuery.withNoTextScaling(
         child: DefaultTextStyle(
-          style: DefaultTextStyle.of(context).style
-              .copyWith(fontSize: points(8), height: 1.15, color: Colors.black),
+          style: DefaultTextStyle.of(context).style.copyWith(
+            fontSize: points(size),
+            height: 1.15,
+            color: Colors.black,
+          ),
           child: Stack(
             alignment: Alignment.center,
             children: [

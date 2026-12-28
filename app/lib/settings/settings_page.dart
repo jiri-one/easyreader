@@ -39,6 +39,15 @@ class SettingsPage extends StatelessWidget {
     final number = NumberFormat('0.##', s.localeName);
     return Screen(
       title: s.settings,
+      actions: [
+        EinkIcon(
+          icon: Icons.info_outline,
+          label: s.about,
+          onPressed: () => Navigator.of(context).push<void>(
+            instantRoute((_) => AboutPage(easyDict: easyDict, host: host)),
+          ),
+        ),
+      ],
       child: Center(
         child: SizedBox(
           width: 880,
@@ -151,6 +160,11 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
       ),
+      _toggle(
+        s.statusOnTap,
+        settings.statusOnTap,
+        (v) => settings.statusOnTap = v,
+      ),
       _link(
         s.booksFolder,
         folder == '/' ? folder : folder.split('/').last,
@@ -173,13 +187,6 @@ class SettingsPage extends StatelessWidget {
         const [null, 'cs', 'en'],
         [s.systemLanguage, s.czechLanguage, s.englishLanguage],
         (v) => settings.appLanguage = v,
-      ),
-      _link(
-        s.about,
-        s.appTitle,
-        () => navigator.push<void>(
-          instantRoute((_) => AboutPage(easyDict: easyDict, host: host)),
-        ),
       ),
     ];
     final rowHeight = MediaQuery.textScalerOf(context)

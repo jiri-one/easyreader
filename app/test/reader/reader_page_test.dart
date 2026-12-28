@@ -652,6 +652,48 @@ void main() {
     expect(rects[1].right, rects[2].left);
   });
 
+  testWidgets('the bottom line can wait for a tap at the bottom edge', (
+    tester,
+  ) async {
+    const bottom = Offset(600, 880);
+    final s = Screen(TestReader());
+    await s.show(tester);
+    final height = s.page.paginator.style.size.height;
+    await tester.tapAt(bottom);
+    await tester.pumpAndSettle();
+    expect(s.number, 2);
+
+    s.reader.settings.statusOnTap = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(StatusLine), findsNothing);
+    expect(s.page.paginator.style.size.height, greaterThan(height + 20));
+    final read = s.number;
+    await tester.tapAt(bottom);
+    await tester.pumpAndSettle();
+    expect(find.text('$read/${s.reader.controller.pageCount}'), findsOneWidget);
+    await tester.tapAt(bottom);
+    await tester.pumpAndSettle();
+    expect(find.byType(StatusLine), findsNothing);
+    expect(s.number, read);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+    await tester.pumpAndSettle();
+    expect(find.byType(StatusLine), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.pumpAndSettle();
+    expect(find.byType(StatusLine), findsNothing);
+    expect(s.number, read - 1);
+
+    s.reader.settings
+      ..showClock = false
+      ..showPages = false
+      ..showPercent = false;
+    await tester.pumpAndSettle();
+    await tester.tapAt(bottom);
+    await tester.pumpAndSettle();
+    expect(s.number, read);
+  });
+
   testWidgets(
     'Android enters immersive mode and restores system bars when leaving',
     (tester) async {

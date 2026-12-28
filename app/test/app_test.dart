@@ -147,13 +147,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('System'), findsOneWidget);
       expect(find.text('Font'), findsOneWidget);
-      expect(find.text('About'), findsOneWidget);
+      expect(find.bySemanticsLabel('About'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward), findsNothing);
       await tester.tap(find.bySemanticsLabel('App language +'));
       await tester.pumpAndSettle();
       expect(find.text('Čeština'), findsOneWidget);
       expect(find.text('Písmo'), findsOneWidget);
-      expect(find.text('O aplikaci'), findsOneWidget);
+      expect(find.bySemanticsLabel('O aplikaci'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward), findsNothing);
       expect(Settings(file).appLanguage, 'cs');
       await tester.tap(find.bySemanticsLabel('Jazyk aplikace +'));

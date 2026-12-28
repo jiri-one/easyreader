@@ -102,6 +102,7 @@ void main() {
         'Clock',
         'Pages',
         'Percent',
+        'Bottom line only on tap',
       ]) {
         await tester.tap(find.text(title));
         await tester.pump();
@@ -115,6 +116,7 @@ void main() {
       expect(saved.justify, isFalse);
       expect(saved.hyphenate, isFalse);
       expect(saved.showClock || saved.showPages || saved.showPercent, isFalse);
+      expect(saved.statusOnTap, isTrue);
     },
   );
 
@@ -141,7 +143,8 @@ void main() {
       expect(find.text('Velikost'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
       await tester.pump();
-      await tester.tap(find.text('O aplikaci'));
+      expect(find.text('Jazyk aplikace'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('O aplikaci'));
       await tester.pumpAndSettle();
       expect(find.text('EasyDict 2.0'), findsOneWidget);
       expect(find.textContaining('Model chybí'), findsOneWidget);

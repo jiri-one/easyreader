@@ -99,7 +99,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hint =>
-      'Tap the right half to turn the page, the left half to go back.\n\nHold a word to translate it. Keep holding and drag to translate more text.\n\nTap the top edge for books, contents and fonts.';
+      'Tap the right half to turn the page, the left half to go back.\n\nHold a word to translate it. Keep holding and drag to translate more text.\n\nTap the top edge for books, contents and settings.';
 
   @override
   String get hyphenate => 'Hyphenate words';
@@ -179,6 +179,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusLine => 'Line at the bottom';
+
+  @override
+  String get statusOnTap => 'Bottom line only on tap';
 
   @override
   String get systemLanguage => 'System';
