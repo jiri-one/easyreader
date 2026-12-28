@@ -1,15 +1,12 @@
 import 'dart:typed_data';
 
-/// A place in a book. It survives a change of the font, unlike a page number.
+/// Chapter offsets preserve the reading position across font changes.
 class BookPosition implements Comparable<BookPosition> {
   const BookPosition(this.chapter, this.offset);
 
   static const start = BookPosition(0, 0);
 
-  /// Index of the chapter in reading order.
   final int chapter;
-
-  /// Offset within the chapter, see [Block.start].
   final int offset;
 
   @override
@@ -30,13 +27,10 @@ class BookPosition implements Comparable<BookPosition> {
   String toString() => '$chapter:$offset';
 }
 
-/// Where a link or an entry of the contents leads.
 class LinkTarget {
   const LinkTarget(this.chapter, [this.anchor]);
 
   final int chapter;
-
-  /// A key of [Chapter.anchors]; null is the start of the chapter.
   final String? anchor;
 
   @override
@@ -55,30 +49,20 @@ class TocEntry {
   final int depth;
 }
 
-/// An opened book. Chapters are parsed when they are asked for and not kept.
 abstract interface class Book {
-  /// Stays the same when the file is moved or renamed.
+  /// Progress must follow a file when it moves.
   String get id;
-
   String get title;
-
   String? get author;
-
-  /// The language tag in lower case, for example `en-gb`.
   String? get language;
-
   List<TocEntry> get toc;
-
   int get chapterCount;
 
-  /// The relative length of a chapter, known without parsing it.
+  /// Page estimates need a weight before the chapter is parsed.
   int chapterWeight(int index);
-
   Chapter chapter(int index);
 
   Uint8List? resource(String path);
-
-  /// Width and height in pixels, read from the header of the image.
   (int, int)? imageSize(String path);
 
   void close();
@@ -88,23 +72,19 @@ class Chapter {
   const Chapter({required this.blocks, this.anchors = const {}});
 
   final List<Block> blocks;
-
-  /// Offsets of the elements that links can lead to.
   final Map<String, int> anchors;
 
   int get length => blocks.isEmpty ? 0 : blocks.last.end;
 }
 
-/// Every offset of a chapter belongs to exactly one block: a text takes its
-/// characters and one more for its end, any other block takes one.
 sealed class Block {
   const Block(this.start, this.style);
 
   final int start;
   final BlockStyle style;
 
-  int get length;
-
+  // Even a rule or an image needs a distinct position.
+  int get length => 1;
   int get end => start + length;
 }
 
@@ -118,19 +98,14 @@ final class TextBlock extends Block {
     this.language,
   });
 
-  /// White space is collapsed and soft hyphens are gone. A line feed is a
-  /// forced line break, U+FFFC stands for an image from [images].
   final String text;
-
-  /// Cover [text] without gaps.
   final List<TextRun> runs;
 
-  /// By the index of their placeholder in [text].
+  // Each U+FFFC reserves a text offset so inline images survive reflow.
   final Map<int, InlineImage> images;
-
-  /// Differs from [Book.language] only where the book marks it.
   final String? language;
 
+  // The paragraph break needs its own offset.
   @override
   int get length => text.length + 1;
 }
@@ -139,25 +114,16 @@ final class ImageBlock extends Block {
   const ImageBlock(super.start, super.style, this.image);
 
   final InlineImage image;
-
-  @override
-  int get length => 1;
 }
 
 final class RuleBlock extends Block {
   const RuleBlock(super.start, super.style);
-
-  @override
-  int get length => 1;
 }
 
 class InlineImage {
   const InlineImage(this.path, {this.width, this.height});
 
-  /// For [Book.resource].
   final String path;
-
-  /// In CSS pixels, when the book gives the size.
   final double? width;
   final double? height;
 }
@@ -190,8 +156,6 @@ class InlineStyle {
   final bool smallCaps;
   final bool underline;
   final bool strikethrough;
-
-  /// Multiplies the font size of the reader.
   final double scale;
   final TextShift shift;
   final LinkTarget? link;
@@ -225,7 +189,7 @@ class InlineStyle {
 
 enum BlockAlign { start, justify, center, end }
 
-/// Lengths are multiples of the font size of the reader.
+/// Distances in em follow the reader's font size.
 class BlockStyle {
   const BlockStyle({
     this.align,
@@ -240,17 +204,13 @@ class BlockStyle {
     this.preformatted = false,
   });
 
-  /// Null leaves the alignment to the settings of the reader.
+  // Leave ordinary prose unset so the reader controls justification.
   final BlockAlign? align;
-
-  /// Of the first line.
   final double indent;
   final double left;
   final double right;
   final double top;
   final double bottom;
-
-  /// The bullet or number of a list item, drawn in front of the first line.
   final String? marker;
   final bool breakBefore;
   final bool keepWithNext;

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-/// Logical pixels per inch: Android defines 160, desktops 96.
 double get logicalDpi =>
     defaultTargetPlatform == TargetPlatform.android ? 160 : 96;
 

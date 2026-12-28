@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import 'json_file.dart';
 
-/// One setting for all books.
 class Settings extends ChangeNotifier {
   Settings(this._file) : _values = _file.read();
 
@@ -20,7 +19,7 @@ class Settings extends ChangeNotifier {
   String get fontFamily => _get('fontFamily', 'Literata');
   set fontFamily(String value) => _set('fontFamily', value);
 
-  /// In typographic points, so that it looks the same on every screen.
+  // Store points so the physical size survives a change of screen.
   double get fontSize => _get<num>('fontSize', 12).toDouble();
   set fontSize(double value) => _set('fontSize', _within(value, fontSizes));
 
@@ -34,7 +33,6 @@ class Settings extends ChangeNotifier {
   set lineHeight(double value) =>
       _set('lineHeight', _within(value, lineHeights));
 
-  /// In millimetres.
   double get margin => _get<num>('margin', 1.5).toDouble();
   set margin(double value) => _set('margin', _within(value, margins));
 
@@ -53,7 +51,6 @@ class Settings extends ChangeNotifier {
   bool get showPercent => _get('showPercent', true);
   set showPercent(bool value) => _set('showPercent', value);
 
-  /// Null is the default folder of the device.
   String? get libraryFolder => _get('libraryFolder', null);
   set libraryFolder(String? value) => _set('libraryFolder', value);
 
@@ -72,13 +69,12 @@ class Settings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Rounded to the step, so that repeated steps do not drift.
   static double _within(
     double value,
     ({double min, double max, double step}) range,
-  ) => double.parse(
-    ((value / range.step).round() * range.step)
-        .clamp(range.min, range.max)
-        .toStringAsFixed(2),
-  );
+  ) {
+    final stepped = (value / range.step).round() * range.step;
+    // Prevent repeated 0.05 steps from drifting.
+    return (stepped.clamp(range.min, range.max) * 100).round() / 100;
+  }
 }

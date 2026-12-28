@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-/// Everything that decides where lines and pages break.
 class PageStyle {
   const PageStyle({
     required this.family,
@@ -14,16 +13,10 @@ class PageStyle {
   });
 
   final String family;
-
-  /// In logical pixels.
   final double fontSize;
-
-  /// Of the text, without margins and the status line.
   final Size size;
   final int weight;
   final bool italic;
-
-  /// Multiplies the font size.
   final double lineHeight;
   final bool justify;
   final bool hyphenate;

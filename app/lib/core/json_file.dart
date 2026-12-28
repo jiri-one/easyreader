@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// A small JSON object on disk. A crash during a write leaves the old one.
 class JsonFile {
   JsonFile(String path) : _file = File(path);
 
@@ -20,6 +19,7 @@ class JsonFile {
 
   void write(Map<String, Object?> value) {
     _file.parent.createSync(recursive: true);
+    // Keep the previous file intact until the new contents reach disk.
     File('${_file.path}.new')
       ..writeAsStringSync(jsonEncode(value), flush: true)
       ..renameSync(_file.path);
