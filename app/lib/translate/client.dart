@@ -1,0 +1,184 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter/services.dart';
+
+import 'easydict.dart';
+
+part 'linux_api.dart';
+
+EasyDict createEasyDict() =>
+    Platform.isAndroid ? EasyDictClient.android() : EasyDictClient.linux();
+
+EasyDictFailure _failureForCode(String code) => switch (code) {
+  'not_installed' => EasyDictFailure.notInstalled,
+  'model_missing' => EasyDictFailure.modelMissing,
+  'too_long' => EasyDictFailure.tooLong,
+  'cancelled' => EasyDictFailure.cancelled,
+  _ => EasyDictFailure.failed,
+};
+
+class EasyDictClient implements EasyDict {
+  EasyDictClient.android() : _linux = null;
+
+  EasyDictClient.linux({
+    String executable = 'easydict-api',
+    Duration idle = const Duration(minutes: 3),
+  }) : _linux = _LinuxApi(executable, idle);
+
+  static const _channel = MethodChannel('easyreader/easydict');
+  final _LinuxApi? _linux;
+  int _serial = 0;
+  String? _current;
+  bool _disposed = false;
+
+  Future<void> setReading(bool reading) async {
+    if (_linux != null || _disposed) return;
+    try {
+      await _channel.invokeMethod<void>('reading', reading);
+    } on PlatformException {
+      // A lookup can still acquire the provider on demand.
+    } on MissingPluginException {
+      return;
+    }
+  }
+
+  Future<T> _call<T>(
+    String method,
+    Map<String, String> params,
+    T Function(Map<String, dynamic>) decode,
+  ) async {
+    if (_disposed) throw const EasyDictException(EasyDictFailure.cancelled);
+    try {
+      final result = _linux != null
+          ? await _linux.request(method, params)
+          : jsonDecode(
+              (await _channel.invokeMethod<String>(
+                method,
+                jsonEncode(params),
+              ))!,
+            ) as Map<String, dynamic>;
+      return decode(result);
+    } on EasyDictException {
+      rethrow;
+    } on PlatformException catch (error) {
+      throw EasyDictException(_failureForCode(error.code), error.message);
+    } on MissingPluginException {
+      throw const EasyDictException(EasyDictFailure.notInstalled);
+    } catch (error) {
+      throw EasyDictException(EasyDictFailure.failed, error.toString());
+    }
+  }
+
+  @override
+  Future<EasyDictStatus?> status() async {
+    try {
+      return await _call('status', {}, (data) {
+        if (data['api'] != 1) return null;
+        return EasyDictStatus(
+          version: data['version'] as String,
+          translation: Map<String, bool>.from(data['translation'] as Map),
+        );
+      });
+    } on EasyDictException catch (error) {
+      if (error.failure == EasyDictFailure.notInstalled) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Lookup> lookup(String text, {String? from}) => _call(
+    'lookup',
+    {
+      'text': text,
+      'from': ?from,
+      'locale': PlatformDispatcher.instance.locale.languageCode == 'cs'
+          ? 'cs'
+          : 'en',
+    },
+    (data) => Lookup(
+      text: data['text'] as String,
+      from: data['from'] as String,
+      to: data['to'] as String,
+      baseForms: List<String>.from(data['baseForms'] as List? ?? const []),
+      groups: [
+        for (final group in data['groups'] as List)
+          LookupGroup(group['headword'] as String, [
+            for (final entry in group['entries'] as List)
+              LookupEntry(
+                entry['text'] as String,
+                labels: List<String>.from(entry['labels'] as List? ?? const []),
+                note: entry['note'] as String?,
+              ),
+          ]),
+      ],
+    ),
+  );
+
+  @override
+  Future<String> translate(String text, {String? from}) async {
+    cancelTranslation();
+    final request = (++_serial).toString();
+    _current = request;
+    try {
+      final result = await _call('translate', {
+        'text': text,
+        'from': ?from,
+        'request': request,
+      }, (data) => data['text'] as String);
+      if (_current != request) {
+        throw const EasyDictException(EasyDictFailure.cancelled);
+      }
+      return result;
+    } finally {
+      if (_current == request) _current = null;
+    }
+  }
+
+  @override
+  void cancelTranslation() {
+    final request = _current;
+    if (request == null) return;
+    _current = null;
+    _call<void>('cancel', {'request': request}, (_) {}).ignore();
+  }
+
+  Future<void> _open(String text, {required bool translator}) async {
+    try {
+      if (_linux == null) {
+        await _channel.invokeMethod<void>(
+          translator ? 'openTranslator' : 'openWord',
+          text,
+        );
+      } else {
+        await Process.start('easydict', [
+          if (translator) '--translate',
+          text,
+        ], mode: ProcessStartMode.detached);
+      }
+    } on PlatformException catch (error) {
+      throw EasyDictException(_failureForCode(error.code), error.message);
+    } on MissingPluginException {
+      throw const EasyDictException(EasyDictFailure.notInstalled);
+    } on ProcessException {
+      throw const EasyDictException(EasyDictFailure.notInstalled);
+    }
+  }
+
+  @override
+  Future<void> openTranslator(String text) => _open(text, translator: true);
+
+  @override
+  Future<void> openWord(String word) => _open(word, translator: false);
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    cancelTranslation();
+    unawaited(setReading(false));
+    _disposed = true;
+    _linux?.dispose();
+  }
+}
