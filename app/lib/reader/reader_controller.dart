@@ -43,7 +43,7 @@ class ReaderController extends ChangeNotifier {
   PageLayout? _next;
   ReaderFailure? _failure;
   BookPosition _position = BookPosition.start;
-  bool _pendingSave = false;
+  String? _unsavedBookId;
   int _revision = 0;
   int _number = 1;
   int _count = 1;
@@ -122,8 +122,8 @@ class ReaderController extends ChangeNotifier {
       if (_index != index || !index.complete) return;
       if (!_exact) {
         _numbers();
-        if (!_pendingSave) _afterPaint(flush);
-        _pendingSave = true;
+        if (_unsavedBookId == null) _afterPaint(flush);
+        _unsavedBookId = _book!.id;
         notifyListeners();
       }
       _cache.write(_book!.id, _style!, index.save());
@@ -252,7 +252,7 @@ class ReaderController extends ChangeNotifier {
     } else {
       _numbers();
     }
-    _pendingSave = true;
+    _unsavedBookId = _book!.id;
     notifyListeners();
     _afterPaint(() {
       if (_page != layout) return;
@@ -275,20 +275,21 @@ class ReaderController extends ChangeNotifier {
   }
 
   void flush() {
-    if (!_pendingSave) return;
-    _pendingSave = false;
+    final id = _unsavedBookId;
+    if (id == null) return;
     try {
       store.save(
         BookRecord(
-          id: _book!.id,
+          id: id,
           path: path,
           position: _position,
           progress: progress,
           opened: DateTime.now(),
         ),
       );
+      _unsavedBookId = null;
     } on FileSystemException {
-      // Retry with the next page when storage becomes available.
+      // The next flush can retry even after the book has closed.
     }
   }
 

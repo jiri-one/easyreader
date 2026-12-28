@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/epub/epub.dart';
 import 'package:easyreader/layout/page_style.dart';
@@ -57,6 +58,23 @@ void main() {
       expect(c.position, const BookPosition(2, 0));
     },
   );
+
+  testWidgets('a failed save can be retried without another turn', (
+    tester,
+  ) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    final path = '${r.directory.path}/books.json';
+    final obstacle = Directory('$path.new')..createSync();
+    await c.turn(1);
+    await paint(tester);
+    obstacle.deleteSync();
+    expect(BookStore(JsonFile(path)).last!.position, BookPosition.start);
+    c.flush();
+    expect(BookStore(JsonFile(path)).last!.position, r.book.second);
+  });
 
   testWidgets(
     'a link, font changes and page jumps preserve the original anchor',
