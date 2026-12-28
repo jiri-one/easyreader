@@ -8,6 +8,10 @@ import 'zip.dart';
 String _label(String text) =>
     text.replaceAll('\u00ad', '').trim().replaceAll(whitespace, ' ');
 
+typedef _Item = ({String? path, String? type, String? fallback});
+
+final _markupPath = RegExp(r'\.(?:x?html?|xht|svg|xml)$', caseSensitive: false);
+
 class EpubPackage {
   EpubPackage(this.zip) {
     final encrypted = zip.find('META-INF/encryption.xml');
@@ -39,6 +43,7 @@ class EpubPackage {
   final EpubArchive zip;
   final paths = <String>[];
   final _indices = <String, int>{};
+  final _fallbacks = <String, String>{};
   String? title;
   String? author;
   String? language;
@@ -48,12 +53,14 @@ class EpubPackage {
   String document(String path) => decodeDocument(zip.read(path));
 
   void _checkEncryption(String xml) {
+    var container = false;
     var entries = 0;
     var methods = 0;
     const protected = EpubException('Encrypted EPUB', drm: true);
     scanMarkup(
       xml,
       open: (tag, attrs) {
+        if (tag == 'encryption') container = true;
         if (tag == 'encrypteddata') entries++;
         if (tag == 'encryptionmethod') {
           final algorithm = attrs['algorithm'];
@@ -65,11 +72,12 @@ class EpubPackage {
         }
       },
     );
-    if (methods == 0 || methods < entries) throw protected;
+    if (methods < entries) throw protected;
+    if (!container) throw const EpubException('Invalid encryption metadata');
   }
 
   void _readPackage(String opf) {
-    final manifest = <String, String>{};
+    final manifest = <String, _Item>{};
     final spine = <(String, bool)>[];
     final authors = <String>[];
     String? tocId;
@@ -87,13 +95,18 @@ class EpubPackage {
             final href = attrs['href'];
             if (id == null || href == null) return;
             final path = zip.resolve(opf, href);
+            final type = attrs['media-type'];
+            manifest[id] = (
+              path: path,
+              type: type,
+              fallback: attrs['fallback'],
+            );
             if (path == null) return;
-            manifest[id] = path;
             if (attrs['properties']?.split(whitespace).contains('nav') ??
                 false) {
               _nav = path;
             }
-            if (attrs['media-type'] == 'application/x-dtbncx+xml' ||
+            if (type == 'application/x-dtbncx+xml' ||
                 path.toLowerCase().endsWith('.ncx')) {
               _ncx ??= path;
             }
@@ -126,11 +139,11 @@ class EpubPackage {
     );
     if (authors.isNotEmpty) author = authors.join(', ');
     _nav ??= zip.resolve(opf, 'nav.xhtml') ?? zip.resolve(opf, 'toc.xhtml');
-    _ncx = manifest[tocId] ?? _ncx ?? zip.resolve(opf, 'toc.ncx');
+    _ncx = manifest[tocId]?.path ?? _ncx ?? zip.resolve(opf, 'toc.ncx');
     final linear = <String>{};
     final all = <String>[];
     for (final (ref, include) in spine) {
-      final path = manifest[ref];
+      final path = _chapter(manifest[ref], manifest);
       if (path == null) continue;
       all.add(path);
       if (include) linear.add(path);
@@ -148,12 +161,40 @@ class EpubPackage {
     }
   }
 
+  String? _chapter(_Item? item, Map<String, _Item> manifest) {
+    Set<_Item>? skipped;
+    while (item != null) {
+      final path = item.path;
+      if (path != null &&
+          (item.type == 'application/xhtml+xml' ||
+              item.type == 'text/html' ||
+              item.type == 'image/svg+xml' ||
+              _markupPath.hasMatch(path))) {
+        if (skipped != null) {
+          for (final other in skipped) {
+            if (other.path != null) _fallbacks[other.path!] = path;
+          }
+        }
+        return path;
+      }
+      if (item.fallback == null || !(skipped ??= {}).add(item)) break;
+      item = manifest[item.fallback];
+    }
+    return null;
+  }
+
+  String? _chapterPath(String base, String href) {
+    final path = zip.resolve(base, href);
+    return _fallbacks[path] ?? path;
+  }
+
   // Positions need stable indices before the first chapter reaches the paginator.
   void _includeLinked(Set<String> included, Set<String> remaining) {
     final queue = [?_nav, ?_ncx, ...included];
     final href = RegExp(
-      r'''\b(?:href|src)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))''',
+      r'''<!--.*?(?:-->|$)|\b(?:href|src)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))''',
       caseSensitive: false,
+      dotAll: true,
     );
     for (var i = 0; i < queue.length && remaining.isNotEmpty; i++) {
       final base = queue[i];
@@ -164,8 +205,9 @@ class EpubPackage {
         continue;
       }
       for (final match in href.allMatches(xml)) {
+        if (xml.startsWith('<!--', match.start)) continue;
         final url = decodeEntities(match[1] ?? match[2] ?? match[3]!).trim();
-        final path = zip.resolve(base, url);
+        final path = _chapterPath(base, url);
         if (path != null && remaining.remove(path)) {
           included.add(path);
           queue.add(path);
@@ -176,7 +218,7 @@ class EpubPackage {
   }
 
   LinkTarget? target(String base, String href) {
-    final index = _indices[zip.resolve(base, href)];
+    final index = _indices[_chapterPath(base, href)];
     if (index == null) return null;
     final hash = href.indexOf('#');
     final fragment = hash < 0 || hash == href.length - 1

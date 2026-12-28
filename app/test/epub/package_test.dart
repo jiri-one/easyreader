@@ -116,6 +116,58 @@ void main() {
     expect(b.chapter(2).anchors['note'], 0);
   });
 
+  test('the first readable fallback keeps links to either document', () {
+    final b = openBook(
+      '<a href="../part.rtf#note">1</a>',
+      manifest: '''<item id="part" href="part.rtf" media-type="application/rtf" fallback="missing"/>
+        <item id="missing" href="gone.xhtml" fallback="text"/>
+        <item id="text" href="story" media-type="application/xhtml+xml" fallback="ch1"/>''',
+      spine: '<itemref idref="part" linear="no"/>',
+      resources: {
+        'OPS/part.rtf': '{rtf}',
+        'OPS/story': '<p id="note">Readable</p>',
+        'OPS/nav.xhtml': '<nav><a href="part.rtf">Original</a><a href="story">Story</a></nav>',
+      },
+    );
+    expect(b.chapterCount, 2);
+    expect((b.chapter(1).blocks.single as TextBlock).text, 'Readable');
+    final link =
+        (b.chapter(0).blocks.single as TextBlock).runs.single.style.link;
+    expect(link, const LinkTarget(1, 'note'));
+    expect(b.toc.map((e) => e.title), ['Original', 'Story']);
+    expect(b.toc.map((e) => e.target.chapter), [1, 1]);
+  });
+
+  test('skip foreign and cyclic items but keep mislabeled HTML', () {
+    final b = openBook(
+      'First',
+      manifest: '''<item id="bad" href="part.bin" fallback="bad"/>
+        <item id="pic" href="pic.gif" media-type="image/gif"/>
+        <item id="ok" href="ok.HTML" media-type="application/octet-stream"/>''',
+      spine:
+          '<itemref idref="bad"/><itemref idref="pic"/><itemref idref="ok"/>',
+      resources: {
+        'OPS/part.bin': [0, 1],
+        'OPS/pic.gif': [2, 3],
+        'OPS/ok.HTML': '<p>Last</p>',
+      },
+    );
+    expect(b.chapterCount, 2);
+    expect((b.chapter(1).blocks.single as TextBlock).text, 'Last');
+  });
+
+  test('commented links do not include nonlinear chapters', () {
+    final b = openBook(
+      '''<!-- <a href="ch2.xhtml">Draft</a>
+        <a href="ch3.xhtml">Old</a> --><a href="ch3.xhtml">Read</a>''',
+      manifest: _manifest,
+      spine: _spine,
+      resources: {'OPS/Text/ch2.xhtml': 'Draft', 'OPS/Text/ch3.xhtml': 'Read'},
+    );
+    expect(b.chapterCount, 2);
+    expect((b.chapter(1).blocks.single as TextBlock).text, 'Read');
+  });
+
   test('font obfuscation is readable and other encryption is flagged', () {
     String method(String uri) =>
         '<e:EncryptedData><e:EncryptionMethod Algorithm="$uri"/></e:EncryptedData>';
@@ -128,6 +180,7 @@ void main() {
     final fonts =
         method('http://www.idpf.org/2008/embedding') +
         method('http://ns.adobe.com/pdf/enc#RC');
+    expect(encrypted('').chapterCount, 1);
     expect(encrypted(fonts).chapterCount, 1);
     for (final extra in ['<EncryptedData/>', method('unknown')]) {
       expect(
@@ -135,6 +188,13 @@ void main() {
         throwsA(isA<EpubException>().having((e) => e.drm, 'drm', true)),
       );
     }
+  });
+
+  test('malformed encryption metadata is a book error without DRM', () {
+    expect(
+      () => openBook('ok', resources: {'META-INF/encryption.xml': 'broken'}),
+      throwsA(isA<EpubException>().having((e) => e.drm, 'drm', false)),
+    );
   });
 
   test(
