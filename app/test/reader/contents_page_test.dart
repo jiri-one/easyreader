@@ -7,6 +7,33 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/test_app.dart';
 
 void main() {
+  testWidgets('marks the active section when two start on the same page', (
+    tester,
+  ) async {
+    for (final offset in [0, 40, 100]) {
+      await tester.pumpWidget(
+        testApp(
+          ContentsPage(
+            entries: const [
+              TocEntry('First', LinkTarget(0, 'a')),
+              TocEntry('Second', LinkTarget(0, 'b')),
+            ],
+            position: BookPosition(0, offset),
+            anchors: const {'a': 0, 'b': 90},
+            pageOf: (_) => 1,
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<Text>(find.text(offset < 90 ? 'First' : 'Second'))
+            .style
+            ?.fontWeight,
+        FontWeight.w700,
+      );
+    }
+  });
+
   testWidgets(
     'starts at the current chapter, shows known pages and returns a target',
     (tester) async {
@@ -26,7 +53,6 @@ void main() {
                     (_) => ContentsPage(
                       entries: entries,
                       position: const BookPosition(22, 0),
-                      currentPage: 23,
                       pageOf: (target) =>
                           target.chapter == 23 ? null : target.chapter + 1,
                     ),

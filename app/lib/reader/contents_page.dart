@@ -11,21 +11,29 @@ class ContentsPage extends StatelessWidget {
     required this.entries,
     required this.position,
     required this.pageOf,
-    required this.currentPage,
+    this.anchors = const {},
   });
 
   final List<TocEntry> entries;
   final BookPosition position;
   final int? Function(LinkTarget) pageOf;
-  final int currentPage;
+  final Map<String, int> anchors;
 
   int get _current {
-    final chapter = position.chapter;
-    int index = entries.lastIndexWhere((e) => e.target.chapter <= chapter);
-    while (index > 0 && entries[index].target.chapter == chapter) {
-      final page = pageOf(entries[index].target);
-      if (page == null || page <= currentPage) break;
-      index--;
+    int index = -1;
+    for (final (i, entry) in entries.indexed) {
+      final target = entry.target;
+      if (target.chapter > position.chapter) continue;
+      if (target.chapter == position.chapter && target.anchor != null) {
+        final offset = anchors[target.anchor];
+        if (offset == null || offset > position.offset) {
+          if (index < 0 || entries[index].target.chapter < position.chapter) {
+            index = i;
+          }
+          continue;
+        }
+      }
+      index = i;
     }
     return index;
   }
