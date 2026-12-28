@@ -86,6 +86,22 @@ void main() {
         failsWith(EasyDictFailure.notInstalled),
       );
     });
+
+    test('closing a book stops the helper and allows a fresh lookup', () async {
+      final dict = client();
+      await dict.setReading(true);
+      final process = (await dict.status())!.version;
+      final cancelled = expectLater(
+        dict.translate('wait'),
+        failsWith(EasyDictFailure.cancelled),
+      );
+      await dict.setReading(false);
+      await cancelled;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(Directory('/proc/$process').existsSync(), isFalse);
+      await dict.setReading(true);
+      expect((await dict.lookup('go')).text, 'go');
+    });
   }, skip: !Platform.isLinux);
 
   test('Android calls the provider with JSON and opens both screens', () async {

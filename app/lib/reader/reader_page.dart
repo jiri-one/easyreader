@@ -12,7 +12,6 @@ import '../core/units.dart';
 import '../l10n/app_localizations.dart';
 import '../layout/page.dart';
 import '../platform/host.dart';
-import '../translate/client.dart';
 import '../translate/easydict.dart';
 import '../translate/translation_panel.dart';
 import '../ui/button.dart';
@@ -81,7 +80,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     old.controller.settings.removeListener(_settingsChanged);
     _keys.stop();
     _clearSelection();
-    if (_opened) _warm(old.easyDict, false);
+    if (_opened) unawaited(old.easyDict.setReading(false));
     _opened = _menu = _hint = false;
   }
 
@@ -123,12 +122,6 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     }
   }
 
-  void _warm(EasyDict dict, bool active) {
-    if (dict is EasyDictClient) {
-      unawaited(dict.setReading(active));
-    }
-  }
-
   void _apply() {
     if (!_active || _size.isEmpty) return;
     final s = _settings;
@@ -148,7 +141,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _firstPage() {
     _opened = true;
-    _warm(widget.easyDict, true);
+    unawaited(widget.easyDict.setReading(true));
     if (!_settings.hintShown) {
       _hint = true;
       final settings = _settings;
@@ -161,7 +154,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _changed() {
     if (_reader.page != null && !_opened) _firstPage();
     if (_reader.failure != null && _opened) {
-      _warm(widget.easyDict, false);
+      unawaited(widget.easyDict.setReading(false));
       _opened = false;
     }
     if (_selection != null && _selection!.page != _reader.page) {

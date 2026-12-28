@@ -20,22 +20,30 @@ EasyDictFailure _failureForCode(String code) => switch (code) {
 };
 
 class EasyDictClient implements EasyDict {
-  EasyDictClient.android() : _linux = null;
+  EasyDictClient.android() : _createLinux = null;
 
   EasyDictClient.linux({
     String executable = 'easydict-api',
     Duration idle = const Duration(minutes: 3),
-  }) : _linux = _LinuxApi(executable, idle);
+  }) : _createLinux = (() => _LinuxApi(executable, idle));
 
   static const _channel = MethodChannel('easyreader/easydict');
-  final _LinuxApi? _linux;
+  final _LinuxApi Function()? _createLinux;
+  _LinuxApi? _linux;
   String locale = 'en';
   int _serial = 0;
   String? _current;
   bool _disposed = false;
 
+  @override
   Future<void> setReading(bool reading) async {
-    if (_linux != null || _disposed) return;
+    if (_disposed) return;
+    if (!reading) {
+      cancelTranslation();
+      _linux?.dispose();
+      _linux = null;
+    }
+    if (_createLinux != null) return;
     try {
       await _channel.invokeMethod<void>('reading', reading);
     } on PlatformException {
@@ -52,15 +60,15 @@ class EasyDictClient implements EasyDict {
   ) async {
     if (_disposed) throw const EasyDictException(EasyDictFailure.cancelled);
     try {
-      final result = _linux != null
-          ? await _linux.request(method, params)
-          : jsonDecode(
-              (await _channel.invokeMethod<String>(
-                method,
-                jsonEncode(params),
-              ))!,
-            ) as Map<String, dynamic>;
-      return decode(result);
+      if (_createLinux != null) {
+        final api = _linux ??= _createLinux();
+        return decode(await api.request(method, params));
+      }
+      final result = await _channel.invokeMethod<String>(
+        method,
+        jsonEncode(params),
+      );
+      return decode(jsonDecode(result!) as Map<String, dynamic>);
     } on EasyDictException {
       rethrow;
     } on PlatformException catch (error) {
@@ -141,7 +149,7 @@ class EasyDictClient implements EasyDict {
 
   Future<void> _open(String text, {required bool translator}) async {
     try {
-      if (_linux == null) {
+      if (_createLinux == null) {
         await _channel.invokeMethod<void>(
           translator ? 'openTranslator' : 'openWord',
           text,
@@ -170,9 +178,7 @@ class EasyDictClient implements EasyDict {
   @override
   void dispose() {
     if (_disposed) return;
-    cancelTranslation();
     unawaited(setReading(false));
     _disposed = true;
-    _linux?.dispose();
   }
 }

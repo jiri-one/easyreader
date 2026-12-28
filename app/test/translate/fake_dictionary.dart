@@ -29,6 +29,9 @@ class FakeDictionary extends Fake implements EasyDict {
   EasyDictFailure? failure;
 
   @override
+  Future<void> setReading(bool reading) async {}
+
+  @override
   Future<Lookup> lookup(String text, {String? from}) async {
     lookups.add((text, from));
     if (failure case final failure?) throw EasyDictException(failure);

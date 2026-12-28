@@ -71,14 +71,19 @@ class EasyDictChannel(private val context: Context, messenger: BinaryMessenger) 
         }
     }
 
-    // ContentProviderClient isn't thread safe. Lend it to one request at a time.
+    // A ContentProviderClient cannot serve concurrent calls.
     private fun acquire(): ContentProviderClient? =
         synchronized(this) { warm.also { warm = null } }
             ?: resolver.acquireUnstableContentProviderClient("one.jiri.easydict.api")
 
-    @Synchronized
     private fun release(client: ContentProviderClient) {
-        if (reading && warm == null) warm = client else client.close()
+        synchronized(this) {
+            if (reading && warm == null) {
+                warm = client
+                return
+            }
+        }
+        client.close()
     }
 
     private fun request(call: MethodCall, result: MethodChannel.Result) {
@@ -86,12 +91,9 @@ class EasyDictChannel(private val context: Context, messenger: BinaryMessenger) 
             val client = acquire() ?: return result.error("not_installed", null, null)
             val reply = try {
                 client.call(call.method, call.arguments as String, null)
-            } catch (e: RemoteException) {
-                client.close()
-                if (attempt == 0) return@repeat
-                throw e
             } catch (e: Exception) {
                 client.close()
+                if (attempt == 0 && e is RemoteException) return@repeat
                 throw e
             }
             release(client)

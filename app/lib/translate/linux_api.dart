@@ -101,13 +101,13 @@ class _LinuxApi {
       final answer = Completer<Map<String, dynamic>>();
       _pending[id] = answer;
       try {
-        try {
-          process.stdin.writeln(
-            jsonEncode({'id': id, 'method': method, 'params': params}),
-          );
-        } on StateError {
-          _lost(process);
-        }
+        process.stdin.writeln(
+          jsonEncode({'id': id, 'method': method, 'params': params}),
+        );
+      } on StateError {
+        _lost(process);
+      }
+      try {
         return await answer.future;
       } on _Disconnected {
         if (method == 'cancel') return {};
