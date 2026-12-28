@@ -30,6 +30,10 @@ class Fonts {
       installed = _families.keys;
     } else {
       installed = (await _host.fontFamilies()).toSet()..removeAll(bundledFonts);
+      _loaded.clear();
+      for (final name in installed) {
+        _loaded[name] = _ready;
+      }
     }
     final names = installed.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -52,12 +56,19 @@ class Fonts {
   }
 
   Future<bool> load(String family) {
-    if (!Platform.isAndroid || bundledFonts.contains(family)) return _ready;
-    return _loadFile(family);
+    if (bundledFonts.contains(family)) return _ready;
+    return _loaded[family] ?? _load(family);
   }
 
-  Future<bool> _loadFile(String family) async {
-    if (_families.isEmpty) await families();
+  Future<bool> _load(String family) async {
+    try {
+      if (!Platform.isAndroid) {
+        return (await _host.fontFamilies()).contains(family);
+      }
+      if (_families.isEmpty) await families();
+    } on Exception {
+      return false;
+    }
     final faces = _families[family];
     if (faces == null) return false;
     return _loaded[family] ??= _register(family, faces);

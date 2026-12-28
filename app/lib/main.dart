@@ -21,7 +21,7 @@ Future<void> main() async {
   final store = BookStore(JsonFile('${folders.data}/progress.json'));
   final fonts = Fonts(host);
   if (!await fonts.load(settings.fontFamily)) {
-    settings.fontFamily = bundledFonts.first;
+    settings.fontFallback = bundledFonts.first;
   }
   final last = store.last?.path;
   final initial =

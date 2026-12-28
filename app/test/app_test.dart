@@ -5,6 +5,7 @@ import 'package:easyreader/app.dart';
 import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/library/book_store.dart';
+import 'package:easyreader/main.dart' as reader;
 import 'package:easyreader/platform/host.dart';
 import 'package:easyreader/reader/reader_page.dart';
 import 'package:easyreader/settings/fonts.dart';
@@ -50,6 +51,31 @@ EasyReaderApp _app(
 );
 
 void main() {
+  testWidgets('a missing font is replaced just for this run', (tester) async {
+    final root = _folder();
+    final file = JsonFile('$root/settings.json');
+    Settings(file).fontFamily = 'Garamond';
+    const channel = MethodChannel('easyreader/host');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => switch (call.method) {
+        'folders' => {'data': root, 'books': root},
+        'fontFamilies' => ['Georgia'],
+        _ => null,
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await reader.main();
+    await tester.pumpAndSettle();
+    final app = tester.widget<EasyReaderApp>(find.byType(EasyReaderApp));
+    expect(app.settings.fontFamily, bundledFonts.first);
+    app.settings.italic = true;
+    expect(Settings(file).fontFamily, 'Garamond');
+    expect(await app.fonts.load('Georgia'), isTrue);
+  });
+
   testWidgets(
     'language changes immediately and fits the Leaf2 with system bars',
     (tester) async {
