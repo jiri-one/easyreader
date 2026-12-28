@@ -2,11 +2,15 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+// The saved page index uses this order for its language bits.
+const patternLanguages = ['en', 'en-gb', 'cs', 'sk', 'de'];
+
 String? patternLanguage(String? tag) {
   if (tag == null) return null;
   if (tag == 'en-gb' || tag.startsWith('en-gb-')) return 'en-gb';
-  final code = tag.split('-').first;
-  return const {'cs', 'de', 'en', 'sk'}.contains(code) ? code : null;
+  final dash = tag.indexOf('-');
+  final code = dash < 0 ? tag : tag.substring(0, dash);
+  return patternLanguages.contains(code) ? code : null;
 }
 
 class Hyphenator {
@@ -16,7 +20,7 @@ class Hyphenator {
   final String _patterns;
   final int _right;
   final Uint32List _offsets;
-  final _exceptions = <String, List<int>>{};
+  final _exceptions = <String, Uint8List>{};
   final _cache = <String, List<int>>{};
   int _longest = 0;
 
@@ -34,12 +38,15 @@ class Hyphenator {
     var i = 0;
     while (_patterns.codeUnitAt(i) != 10) {
       final end = _patterns.indexOf('\n', i);
-      final word = _patterns.substring(i, end);
-      final breaks = <int>[];
-      for (var j = 0; j < word.length; j++) {
-        if (word.codeUnitAt(j) == 45) breaks.add(j - breaks.length);
+      final parts = _patterns.substring(i, end).split('-');
+      final word = parts.join();
+      final scores = Uint8List(word.length + 2);
+      var at = 1;
+      for (final part in parts.take(parts.length - 1)) {
+        at += part.length;
+        scores[at] = 1;
       }
-      _exceptions[word.replaceAll('-', '')] = breaks;
+      _exceptions[word] = scores;
       i = end + 1;
     }
 
@@ -82,14 +89,14 @@ class Hyphenator {
       return _cache[word] = const [];
     }
     final lower = word.toLowerCase();
-    final points = _exceptions[lower] ?? _score('.$lower.');
+    final scores = _exceptions[lower] ?? _score('.$lower.');
     return _cache[word] = [
-      for (final p in points)
-        if (p >= 2 && p <= word.length - _right) p,
+      for (var p = 2; p <= word.length - _right; p++)
+        if (scores[p + 1].isOdd) p,
     ];
   }
 
-  List<int> _score(String word) {
+  Uint8List _score(String word) {
     final scores = Uint8List(word.length + 1);
     final mask = _offsets.length - 1;
     for (var i = 0; i < word.length; i++) {
@@ -117,14 +124,12 @@ class Hyphenator {
                 scores[k] = n;
               }
             }
+            break;
           }
           slot = (slot + 1) & mask;
         }
       }
     }
-    return [
-      for (var i = 1; i < word.length; i++)
-        if (scores[i].isOdd) i - 1,
-    ];
+    return scores;
   }
 }

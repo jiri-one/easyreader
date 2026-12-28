@@ -96,9 +96,10 @@ class _Line {
 class _Flow {
   _Flow(this.paginator, this.block, int languages)
     : style = paginator.style,
-      widths = paginator._widths,
-      language = block.language ?? paginator.book.language {
-    final key = patternLanguage(language);
+      widths = paginator._widths {
+    final key = block.language == null
+        ? paginator._mainLanguage
+        : patternLanguage(block.language);
     hyphenator = block.style.preformatted || languages & _bit(key) == 0
         ? null
         : paginator._patterns[key];
@@ -126,7 +127,6 @@ class _Flow {
   final TextBlock block;
   final PageStyle style;
   final Widths widths;
-  final String? language;
   late final Hyphenator? hyphenator;
   late final bool keepShort;
   late double left;

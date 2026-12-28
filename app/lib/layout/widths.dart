@@ -48,10 +48,15 @@ class Widths {
   final PageStyle style;
   final Face _base;
   final _tables = <Face, Advances>{};
-  late final space = table(const InlineStyle()).advance(' ', 0, 0, 1);
+  late final _plain = _table(_base);
+  late final space = _plain.advance(' ', 0, 0, 1);
 
   Advances table(InlineStyle run, {bool small = false}) {
-    final font = face(style, run, small: small);
+    if (!small && run == const InlineStyle()) return _plain;
+    return _table(face(style, run, small: small));
+  }
+
+  Advances _table(Face font) {
     final known = _tables[font];
     if (known != null) return known;
     if (_tables.length == 6) {

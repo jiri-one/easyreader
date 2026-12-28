@@ -204,7 +204,7 @@ class PageIndex extends ChangeNotifier {
       final languages = data[i++];
       final length = data[i++];
       final pages = data[i++];
-      if (languages >= 1 << _languages.length ||
+      if (languages >= 1 << patternLanguages.length ||
           pages == 0 ||
           i + pages > data.length ||
           data[i] != 0) {

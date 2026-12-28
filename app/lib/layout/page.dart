@@ -16,10 +16,8 @@ part 'pagination.dart';
 part 'page_index.dart';
 part 'painting.dart';
 
-const _languages = ['en', 'en-gb', 'cs', 'sk', 'de'];
-
 int _bit(String? language) {
-  final index = _languages.indexOf(language ?? '');
+  final index = patternLanguages.indexOf(language ?? '');
   return index == -1 ? 0 : 1 << index;
 }
 
@@ -42,6 +40,7 @@ class Paginator {
   );
 
   final List<_Starts> _chapters;
+  late final _mainLanguage = patternLanguage(book.language);
   final _patterns = <String, Hyphenator>{};
   final _loading = <String, Future<Hyphenator>>{};
   int _loaded = 0;
@@ -61,7 +60,7 @@ class Paginator {
     if (!style.hyphenate) return;
     var languages = starts.languages ?? 0;
     if (starts.languages == null) {
-      final main = _bit(patternLanguage(book.language));
+      final main = _bit(_mainLanguage);
       for (final block in content.blocks) {
         if (block is TextBlock && !block.style.preformatted) {
           languages |= block.language == null
@@ -70,8 +69,8 @@ class Paginator {
         }
       }
     }
-    for (final name in _languages) {
-      final bit = _bit(name);
+    for (final (index, name) in patternLanguages.indexed) {
+      final bit = 1 << index;
       if (languages & bit == 0 || _loaded & bit != 0) continue;
       final patterns = await (_loading[name] ??= Hyphenator.load(name));
       if (_disposed) return;
@@ -121,8 +120,10 @@ class Paginator {
     final starts = _chapters[chapter];
     await _prepare(starts, content);
     if (_disposed) return BookPosition.start;
-    await _count(starts, content, position.offset, _Slice(), () => _disposed);
-    if (_disposed) return BookPosition.start;
+    if (starts.needs(position.offset)) {
+      await _count(starts, content, position.offset, _Slice(), () => _disposed);
+      if (_disposed) return BookPosition.start;
+    }
     return BookPosition(chapter, starts.at(position.offset));
   }
 
