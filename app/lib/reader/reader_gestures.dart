@@ -29,13 +29,13 @@ class ReaderGestures extends StatefulWidget {
   State<ReaderGestures> createState() => _ReaderGesturesState();
 }
 
+enum _Gesture { tap, drag, selection, done }
+
 class _ReaderGesturesState extends State<ReaderGestures> {
   final _fingers = <int>{};
   Offset _origin = Offset.zero;
   Timer? _timer;
-  bool _consumed = false;
-  bool _selecting = false;
-  bool _moved = false;
+  _Gesture _gesture = _Gesture.done;
 
   void _down(PointerDownEvent event) {
     _fingers.add(event.pointer);
@@ -44,32 +44,33 @@ class _ReaderGesturesState extends State<ReaderGestures> {
       return;
     }
     _origin = event.localPosition;
-    _consumed = false;
-    _moved = false;
+    _gesture = _Gesture.tap;
     if (widget.onHold != null) {
       _timer = Timer(const Duration(milliseconds: 350), () {
-        _consumed = true;
-        _selecting = widget.onHold?.call(_origin) ?? false;
+        _gesture = widget.onHold?.call(_origin) == true
+            ? _Gesture.selection
+            : _Gesture.done;
       });
     }
   }
 
   void _move(PointerMoveEvent event) {
-    if (_selecting) {
+    if (_gesture == _Gesture.done) return;
+    if (_gesture == _Gesture.selection) {
       widget.onExtend?.call(event.localPosition);
       return;
     }
-    if (_consumed) return;
     final delta = event.localPosition - _origin;
-    if (delta.distanceSquared > kTouchSlop * kTouchSlop) {
-      _moved = true;
+    if (_gesture == _Gesture.tap) {
+      if (delta.distanceSquared <= kTouchSlop * kTouchSlop) return;
+      _gesture = _Gesture.drag;
       _timer?.cancel();
     }
     if (delta.dx.abs() >= 24 && delta.dx.abs() > delta.dy.abs()) {
-      _consumed = true;
+      _gesture = _Gesture.done;
       widget.onTurn(delta.dx < 0 ? 1 : -1);
     } else if (delta.dy >= 24 && delta.dy > delta.dx.abs()) {
-      _consumed = true;
+      _gesture = _Gesture.done;
       widget.onMenu?.call();
     }
   }
@@ -77,20 +78,18 @@ class _ReaderGesturesState extends State<ReaderGestures> {
   void _up(PointerUpEvent event) {
     _fingers.remove(event.pointer);
     _timer?.cancel();
-    if (_selecting) {
-      _selecting = false;
+    if (_gesture == _Gesture.selection) {
       widget.onRelease?.call();
-    } else if (!_consumed && !_moved) {
+    } else if (_gesture == _Gesture.tap) {
       widget.onTap(event.localPosition);
     }
-    _consumed = true;
+    _gesture = _Gesture.done;
   }
 
   void _cancel() {
     _timer?.cancel();
-    _consumed = true;
-    if (_selecting) widget.onCancel?.call();
-    _selecting = false;
+    if (_gesture == _Gesture.selection) widget.onCancel?.call();
+    _gesture = _Gesture.done;
   }
 
   @override
