@@ -36,14 +36,6 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Screen(
     title: AppLocalizations.of(context).settings,
-    back: false,
-    actions: [
-      EinkIcon(
-        icon: Icons.arrow_back,
-        label: AppLocalizations.of(context).back,
-        onPressed: () => Navigator.maybePop(context),
-      ),
-    ],
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 880),

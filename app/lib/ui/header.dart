@@ -60,14 +60,12 @@ class Screen extends StatelessWidget {
     super.key,
     required this.title,
     required this.child,
-    this.leading,
     this.actions = const [],
     this.back = true,
   });
 
   final String title;
   final Widget child;
-  final Widget? leading;
   final List<Widget> actions;
   final bool back;
 
@@ -99,7 +97,6 @@ class Screen extends StatelessWidget {
                           label: s.back,
                           onPressed: () => Navigator.maybePop(context),
                         ),
-                      ?leading,
                       Expanded(
                         child: WindowTitle(
                           child: Padding(
