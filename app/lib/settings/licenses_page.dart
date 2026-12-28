@@ -42,6 +42,7 @@ class _LicensesPageState extends State<LicensesPage> {
       s.appTitle: 'GPL-3.0',
       for (final font in bundledFonts) font: font.replaceAll(' ', ''),
       s.hyphenation: 'Hyphenation',
+      'Shizuku': 'Shizuku',
     };
     final names = [...assets.keys, ..._packages.keys.toList()..sort()];
     return Screen(

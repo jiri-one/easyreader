@@ -47,6 +47,27 @@ class Host {
     };
   }
 
+  Future<SleepCoverState> sleepCoverState() async => _sleepCoverState(
+    Platform.isAndroid ? await _channel.invokeMethod('sleepCoverState') : null,
+  );
+
+  /// Asks the user to let the app control the display through Shizuku.
+  Future<SleepCoverState> allowSleepCover() async =>
+      _sleepCoverState(await _channel.invokeMethod('allowSleepCover'));
+
+  static SleepCoverState _sleepCoverState(String? name) =>
+      SleepCoverState.values.asNameMap()[name] ?? SleepCoverState.unsupported;
+
+  /// Without an [image] the sleeping screen shows the [title].
+  Future<void> setSleepCover(String book, String? image, String title) =>
+      _channel.invokeMethod('setSleepCover', {
+        'book': book,
+        'image': image,
+        'title': title,
+      });
+
+  Future<void> clearSleepCover() => _channel.invokeMethod('setSleepCover', {});
+
   void onOpenBook(void Function(String? path) open) =>
       _channel.setMethodCallHandler((call) async {
         if (call.method == 'openBook') open(call.arguments as String?);
@@ -57,6 +78,8 @@ class Host {
     if (Platform.isAndroid) await _channel.invokeMethod('dropPendingBook');
   }
 }
+
+enum SleepCoverState { unsupported, stopped, denied, ready }
 
 class HostFolders {
   const HostFolders({required this.data, required this.books});

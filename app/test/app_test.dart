@@ -25,6 +25,14 @@ import 'ui/test_app.dart';
 class _Host extends Host {
   late final void Function(String?) open;
   int dropped = 0;
+  final covers = <List<String?>?>[];
+
+  @override
+  Future<void> setSleepCover(String book, String? image, String title) async =>
+      covers.add([book, image, title]);
+
+  @override
+  Future<void> clearSleepCover() async => covers.add(null);
 
   @override
   Future<void> dropPendingBook() async => dropped++;
@@ -256,6 +264,36 @@ void main() {
     await waitForFolder(tester);
     await tester.tap(find.text('book'));
     expect(host.dropped, 1);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('only a wanted sleep cover follows the open book', (
+    tester,
+  ) async {
+    final book = _book();
+    final root = book.parent.path;
+    final host = _Host();
+    final app = _app(root, host, initialBook: book.path);
+    app.settings
+      ..hyphenate = false
+      ..showClock = false
+      ..hintShown = true;
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(host.covers, isEmpty);
+    app.settings.sleepCover = true;
+    app.settings.italic = true;
+    expect(host.covers, [
+      [book.path, null, 'First title'],
+    ]);
+    final next = _novel(root, 'Next');
+    host.open(next);
+    await tester.pumpAndSettle();
+    expect(host.covers.skip(1), [
+      [next, null, 'Next'],
+    ]);
+    app.settings.sleepCover = false;
+    expect(host.covers.last, isNull);
     await tester.pumpAndSettle();
   });
 

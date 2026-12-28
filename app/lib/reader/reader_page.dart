@@ -31,6 +31,7 @@ class ReaderPage extends StatefulWidget {
     required this.onReading,
     required this.onContents,
     required this.onSettings,
+    required this.onOpened,
     this.host = const Host(),
     required this.easyDict,
   });
@@ -40,6 +41,7 @@ class ReaderPage extends StatefulWidget {
   final Future<void> Function() onReading;
   final Future<void> Function(ReaderController) onContents;
   final Future<void> Function() onSettings;
+  final VoidCallback onOpened;
   final Host host;
   final EasyDict easyDict;
 
@@ -152,6 +154,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _firstPage() {
     _opened = true;
     unawaited(widget.easyDict.setReading(true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onOpened();
+    });
     if (!_settings.hintShown) {
       _hint = true;
       final settings = _settings;

@@ -50,6 +50,8 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
   late String? _language = widget.settings.appLanguage;
   NavigatorState get _navigator => _key.currentState!;
   ReaderController? _initial;
+  late bool _sleepCover = widget.settings.sleepCover;
+  ReaderController? _opened;
 
   String get _root =>
       Platform.isAndroid ? Directory(widget.folders.books).parent.path : '/';
@@ -57,7 +59,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
   @override
   void initState() {
     super.initState();
-    widget.settings.addListener(_languageChanged);
+    widget.settings.addListener(_settingsChanged);
     if (widget.initialBook case final path?) _initial = _controller(path);
     widget.host.onOpenBook((path) {
       if (mounted) _switchBook(path);
@@ -73,9 +75,25 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     }
   }
 
-  void _languageChanged() {
+  void _settingsChanged() {
     final next = widget.settings.appLanguage;
     if (next != _language) setState(() => _language = next);
+    if (_sleepCover != widget.settings.sleepCover) {
+      _sleepCover = !_sleepCover;
+      _sleepCover ? _setCover() : unawaited(widget.host.clearSleepCover());
+    }
+  }
+
+  void _setCover() {
+    if (_opened?.book case final EpubBook book when _sleepCover) {
+      unawaited(
+        widget.host.setSleepCover(
+          _opened!.path,
+          book.cover,
+          [book.title, ?book.author].join('\n\n'),
+        ),
+      );
+    }
   }
 
   ReaderController _controller(String? path) => ReaderController(
@@ -116,6 +134,8 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
 
   Future<void> _settings() async {
     final before = widget.settings.libraryFolder;
+    final sleepCover = await widget.host.sleepCoverState();
+    if (!mounted) return;
     await _navigator.push<void>(
       instantRoute(
         (_) => SettingsPage(
@@ -125,6 +145,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
           host: widget.host,
           defaultFolder: widget.folders.books,
           root: _root,
+          sleepCover: sleepCover,
         ),
       ),
     );
@@ -162,13 +183,17 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     onReading: () => _reading(current: controller.path),
     onContents: _contents,
     onSettings: _settings,
+    onOpened: () {
+      _opened = controller;
+      _setCover();
+    },
     host: widget.host,
     easyDict: widget.easyDict,
   );
 
   @override
   void dispose() {
-    widget.settings.removeListener(_languageChanged);
+    widget.settings.removeListener(_settingsChanged);
     _initial?.dispose();
     widget.easyDict.dispose();
     super.dispose();

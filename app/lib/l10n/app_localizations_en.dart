@@ -184,6 +184,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
+  String get sleepCover => 'Cover while asleep';
+
+  @override
+  String get sleepCoverDenied => 'Cover: allow in Shizuku';
+
+  @override
+  String get sleepCoverStopped => 'Cover: start Shizuku';
+
+  @override
   String get statusLine => 'Line at the bottom';
 
   @override

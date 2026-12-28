@@ -184,6 +184,15 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settings => 'Nastavení';
 
   @override
+  String get sleepCover => 'Obálka při uspání';
+
+  @override
+  String get sleepCoverDenied => 'Obálka: povolte v Shizuku';
+
+  @override
+  String get sleepCoverStopped => 'Obálka: spusťte Shizuku';
+
+  @override
   String get statusLine => 'Řádek dole';
 
   @override

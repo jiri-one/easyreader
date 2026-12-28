@@ -75,6 +75,9 @@ class Settings extends ChangeNotifier {
   bool get statusOnTap => _get('statusOnTap', false);
   set statusOnTap(bool value) => _set('statusOnTap', value);
 
+  bool get sleepCover => _get('sleepCover', false);
+  set sleepCover(bool value) => _set('sleepCover', value);
+
   String? get libraryFolder => _get('libraryFolder', null);
   set libraryFolder(String? value) => _set('libraryFolder', value);
 

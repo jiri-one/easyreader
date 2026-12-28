@@ -57,6 +57,38 @@ void main() {
     },
   );
 
+  test('the cover is a marked image or the picture that opens the book', () {
+    const image = 'media-type="image/jpeg"';
+    const named = '<item id="old" href="old.jpg" $image/>';
+    const marked =
+        '<item id="new" properties="cover-image" href="new.jpg" $image/>';
+    const meta = '<meta name="cover" content="old"/>';
+    String? cover(String text, {String manifest = '', String metadata = ''}) =>
+        openBook(
+          text,
+          manifest: manifest,
+          metadata: metadata,
+          resources: {
+            'OPS/old.jpg': 'old',
+            'OPS/new.jpg': 'new',
+            'OPS/text/first.jpg': 'first',
+          },
+        ).cover;
+
+    const picture = '<img src="first.jpg"/><p>Text</p>';
+    expect(
+      cover(picture, manifest: named + marked, metadata: meta),
+      'OPS/new.jpg',
+    );
+    expect(cover(picture, manifest: named, metadata: meta), 'OPS/old.jpg');
+    expect(cover(picture, manifest: named), 'OPS/text/first.jpg');
+    expect(
+      cover(picture, metadata: '<meta name="cover" content="c0"/>'),
+      'OPS/text/first.jpg',
+    );
+    expect(cover('<p>Text</p>$picture'), isNull);
+  });
+
   test('OPF 2 and nested NCX labels remain in reading order', () {
     final b = openBook(
       'hello',

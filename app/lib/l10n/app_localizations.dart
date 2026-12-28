@@ -431,6 +431,24 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
+  /// No description provided for @sleepCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover while asleep'**
+  String get sleepCover;
+
+  /// No description provided for @sleepCoverDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: allow in Shizuku'**
+  String get sleepCoverDenied;
+
+  /// No description provided for @sleepCoverStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: start Shizuku'**
+  String get sleepCoverStopped;
+
   /// No description provided for @statusLine.
   ///
   /// In en, this message translates to:

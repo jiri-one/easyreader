@@ -10,6 +10,8 @@ V nabídce **Nastavení → Jazyk aplikace** vyberte češtinu nebo angličtinu.
 
 Písmo, řádkování, mezery mezi slovy, okraje, zarovnání a dělení slov platí pro všechny knihy. Hodiny, čísla stránek a procenta lze zapnout zvlášť. Řádek s nimi je vidět stále, nebo se ukáže až po klepnutí na dolní okraj. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
 
+Na BOOX Leaf2 s firmwarem 4.0.2 může během spánku zůstat na displeji obálka naposledy otevřené knihy místo obrázku od BOOX. Zapnete ji v **Nastavení → Obálka při uspání**. Musí běžet aplikace [Shizuku](https://shizuku.rikka.app/) a mít povolený EasyReader. Obrázek od BOOX vypnete příkazem `adb shell settings put secure doze_enabled 0`. Funguje, dokud je EasyReader otevřený nebo běží na pozadí.
+
 ## Ovládání
 
 - Klepnutím na pravou polovinu nebo tahem doleva otočíte stránku dopředu. Klepnutím vlevo nebo tahem doprava se vrátíte. Listovat lze i tlačítky pro stránky a hlasitost, šipkami a kolečkem myši. Když zařízení otočíte vzhůru nohama, otočí se s textem i dotyky a tlačítka.
@@ -36,4 +38,4 @@ Na Linuxu přidá příkaz `python3 scripts/linux_desktop.py --install` do `~/.l
 
 ## Licence
 
-EasyReader je dostupný pod licencí [GNU GPL v3](LICENSE). Písma Literata, Bitter, Noto Serif a Atkinson Hyperlegible Next mají licenci SIL Open Font License. [Licence písem a vzorů pro dělení slov](app/assets/licenses/) najdete i v **Nastavení → O aplikaci → Licence**. Písma znovu vytvoříte příkazem `python3 scripts/fonts.py` s knihovnou fontTools, ikony skriptem `branding/generate.sh` s nástrojem rsvg-convert.
+EasyReader je dostupný pod licencí [GNU GPL v3](LICENSE). Písma Literata, Bitter, Noto Serif a Atkinson Hyperlegible Next mají licenci SIL Open Font License, rozhraní Shizuku má licenci MIT. [Všechny licence](app/assets/licenses/) najdete i v **Nastavení → O aplikaci → Licence**. Písma znovu vytvoříte příkazem `python3 scripts/fonts.py` s knihovnou fontTools, ikony skriptem `branding/generate.sh` s nástrojem rsvg-convert.

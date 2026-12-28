@@ -15,7 +15,7 @@ import 'font_page.dart';
 import 'fonts.dart';
 import 'sample.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
     required this.settings,
@@ -24,6 +24,7 @@ class SettingsPage extends StatelessWidget {
     required this.defaultFolder,
     required this.root,
     required this.host,
+    this.sleepCover = SleepCoverState.unsupported,
   });
 
   final Settings settings;
@@ -32,6 +33,40 @@ class SettingsPage extends StatelessWidget {
   final String defaultFolder;
   final String root;
   final Host host;
+  final SleepCoverState sleepCover;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late var _sleepCover = widget.sleepCover;
+  late final AppLifecycleListener _lifecycle;
+  Settings get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () async =>
+          _showSleepCover(await widget.host.sleepCoverState()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _showSleepCover(SleepCoverState state) {
+    if (mounted) setState(() => _sleepCover = state);
+  }
+
+  Future<void> _setSleepCover(bool on) async {
+    settings.sleepCover = on;
+    if (on) _showSleepCover(await widget.host.allowSleepCover());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +79,9 @@ class SettingsPage extends StatelessWidget {
           icon: Icons.info_outline,
           label: s.about,
           onPressed: () => Navigator.of(context).push<void>(
-            instantRoute((_) => AboutPage(easyDict: easyDict, host: host)),
+            instantRoute(
+              (_) => AboutPage(easyDict: widget.easyDict, host: widget.host),
+            ),
           ),
         ),
       ],
@@ -63,12 +100,12 @@ class SettingsPage extends StatelessWidget {
   Widget _controls(BuildContext context, NumberFormat number) {
     final s = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
-    final folder = settings.libraryFolder ?? defaultFolder;
+    final folder = settings.libraryFolder ?? widget.defaultFolder;
     final rows = [
       _link(s.font, settings.fontFamily, () async {
         final next = await navigator.push<String>(
           instantRoute(
-            (_) => FontPage(fonts: fonts, selected: settings.fontFamily),
+            (_) => FontPage(fonts: widget.fonts, selected: settings.fontFamily),
           ),
         );
         if (next != null) settings.fontFamily = next;
@@ -160,10 +197,30 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
       ),
-      _toggle(
-        s.statusOnTap,
-        settings.statusOnTap,
-        (v) => settings.statusOnTap = v,
+      Row(
+        children: [
+          Expanded(
+            child: _toggle(
+              s.statusOnTap,
+              settings.statusOnTap,
+              (v) => settings.statusOnTap = v,
+            ),
+          ),
+          if (_sleepCover != SleepCoverState.unsupported)
+            Expanded(
+              child: _toggle(
+                switch (_sleepCover) {
+                  SleepCoverState.stopped when settings.sleepCover =>
+                    s.sleepCoverStopped,
+                  SleepCoverState.denied when settings.sleepCover =>
+                    s.sleepCoverDenied,
+                  _ => s.sleepCover,
+                },
+                settings.sleepCover,
+                _setSleepCover,
+              ),
+            ),
+        ],
       ),
       _link(
         s.booksFolder,
@@ -173,8 +230,8 @@ class SettingsPage extends StatelessWidget {
             instantRoute(
               (_) => FolderPage.choose(
                 initialFolder: folder,
-                root: root,
-                host: host,
+                root: widget.root,
+                host: widget.host,
               ),
             ),
           );

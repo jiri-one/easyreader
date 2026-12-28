@@ -48,6 +48,17 @@ class EpubBook implements Book {
   @override
   String? get language => _package.language;
 
+  late final String? cover = _package.cover ?? _firstImage();
+
+  String? _firstImage() {
+    try {
+      final first = chapter(0).blocks.firstOrNull;
+      return first is ImageBlock ? first.image.path : null;
+    } on EpubException {
+      return null;
+    }
+  }
+
   @override
   late final List<TocEntry> toc = _package.contents();
 

@@ -47,6 +47,7 @@ class Screen {
   int reading = 0;
   int contents = 0;
   int settings = 0;
+  int opened = 0;
   int get number => reader.controller.pageNumber;
   TestPage get page => reader.controller.page! as TestPage;
   Offset point(int start, int end) {
@@ -82,6 +83,7 @@ class Screen {
             settings++;
             reader.settings.fontSize += 2;
           },
+          onOpened: () => opened++,
         ),
         language: locale,
       ),

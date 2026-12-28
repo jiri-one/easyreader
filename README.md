@@ -10,6 +10,8 @@ In **Settings → App language**, choose Čeština or English, or leave **System
 
 The font, line and word spacing, margins, justification and hyphenation apply to all books. The clock, page numbers and percentage can be switched on separately. Their line stays visible or appears after a tap at the bottom edge. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
 
+On a BOOX Leaf2 with firmware 4.0.2, the cover of the last opened book can stay on the sleeping screen instead of the BOOX picture. Switch it on in **Settings → Cover while asleep**. It needs [Shizuku](https://shizuku.rikka.app/) running with EasyReader allowed, and the BOOX picture switched off by `adb shell settings put secure doze_enabled 0`. It works while EasyReader is open or in the background.
+
 ## Controls
 
 - Tap the right half or swipe left to go forward. Tap the left half or swipe right to go back. The page and volume buttons, arrow keys and mouse wheel also turn pages. Turn the device upside down and the touches and page buttons turn with it.
@@ -36,4 +38,4 @@ On Linux, `python3 scripts/linux_desktop.py --install` adds a menu entry and the
 
 ## Licences
 
-EasyReader is licensed under the [GNU GPL v3](LICENSE). Literata, Bitter, Noto Serif and Atkinson Hyperlegible Next use the SIL Open Font License. See [font and hyphenation licences](app/assets/licenses/) or **Settings → About → Licences**. To regenerate the assets, run `python3 scripts/fonts.py` with fontTools and `branding/generate.sh` with rsvg-convert.
+EasyReader is licensed under the [GNU GPL v3](LICENSE). Literata, Bitter, Noto Serif and Atkinson Hyperlegible Next use the SIL Open Font License, the Shizuku API uses the MIT License. See [all licences](app/assets/licenses/) or **Settings → About → Licences**. To regenerate the assets, run `python3 scripts/fonts.py` with fontTools and `branding/generate.sh` with rsvg-convert.

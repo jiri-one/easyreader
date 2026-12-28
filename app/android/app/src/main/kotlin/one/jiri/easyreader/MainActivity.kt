@@ -4,6 +4,7 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -30,6 +31,7 @@ class MainActivity : FlutterActivity() {
     private var launch: Intent? = null
     private var waitingForAccess: Intent? = null
     private var request = 0
+    private var sleepCover: SleepCover? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // The list of recent apps repeats the first intent after a restart of the device.
@@ -71,6 +73,23 @@ class MainActivity : FlutterActivity() {
                     request++
                     result.success(null)
                 }
+                "sleepCoverState" -> result.success(SleepCover.state())
+                "allowSleepCover" -> SleepCover.allow { state ->
+                    sleepCover?.prepare()
+                    result.success(state)
+                }
+                "setSleepCover" -> {
+                    val book = call.argument<String>("book")
+                    if (book == null || SleepCover.state() == "unsupported") {
+                        sleepCover?.close()
+                        sleepCover = null
+                    } else {
+                        val cover = sleepCover ?: SleepCover(this, flutterEngine.renderer)
+                        sleepCover = cover
+                        cover.load(book, call.argument("image"), call.argument("title")!!)
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -79,6 +98,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         host.setMethodCallHandler(null)
         dictionary.dispose()
+        sleepCover?.close()
         worker.shutdownNow()
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -149,6 +169,13 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         finishAccess()
+        // The user may have allowed the cover in Shizuku in the meantime.
+        sleepCover?.prepare()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        sleepCover?.prepare()
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {

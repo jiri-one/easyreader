@@ -27,8 +27,20 @@ class _Dict extends Fake implements EasyDict {
 }
 
 class _Host extends Host {
-  _Host({this.installed = false});
+  _Host({this.installed = false, this.allowed = SleepCoverState.ready});
   final bool installed;
+  final SleepCoverState allowed;
+  int asked = 0;
+
+  @override
+  Future<SleepCoverState> allowSleepCover() async {
+    asked++;
+    return allowed;
+  }
+
+  @override
+  Future<SleepCoverState> sleepCoverState() async => allowed;
+
   @override
   Future<bool> easyDictInstalled() async => installed;
 
@@ -50,13 +62,15 @@ void main() {
     double width = 674,
     double height = 896,
     String language = 'en',
+    SleepCoverState sleepCover = SleepCoverState.unsupported,
+    _Host? host,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final host = _Host();
+    host ??= _Host();
     await tester.pumpWidget(
       testApp(
         SettingsPage(
@@ -66,6 +80,7 @@ void main() {
           defaultFolder: folder.path,
           root: folder.path,
           host: host,
+          sleepCover: sleepCover,
         ),
         language: language,
       ),
@@ -120,6 +135,48 @@ void main() {
     },
   );
 
+  testWidgets('the sleep cover asks for access and says what it lacks', (
+    tester,
+  ) async {
+    const states = {
+      SleepCoverState.ready: 'Cover while asleep',
+      SleepCoverState.denied: 'Cover: allow in Shizuku',
+      SleepCoverState.stopped: 'Cover: start Shizuku',
+    };
+    await start(tester);
+    expect(find.text(states[SleepCoverState.ready]!), findsNothing);
+    for (final MapEntry(key: allowed, value: label) in states.entries) {
+      settings.sleepCover = false;
+      final host = _Host(allowed: allowed);
+      await tester.pumpWidget(const SizedBox());
+      await start(tester, sleepCover: SleepCoverState.denied, host: host);
+      await tester.tap(find.text(states[SleepCoverState.ready]!));
+      await tester.pumpAndSettle();
+      expect(settings.sleepCover, isTrue);
+      expect(host.asked, 1);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(settings.sleepCover, isFalse);
+      expect(host.asked, 1);
+      expect(find.text(states[SleepCoverState.ready]!), findsOneWidget);
+    }
+  });
+
+  testWidgets('the sleep cover notices access given in Shizuku', (
+    tester,
+  ) async {
+    settings.sleepCover = true;
+    final host = _Host();
+    await start(tester, sleepCover: SleepCoverState.denied, host: host);
+    expect(find.text('Cover: allow in Shizuku'), findsOneWidget);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Cover while asleep'), findsOneWidget);
+    expect(host.asked, 0);
+  });
+
   testWidgets('combines installed and packaged fonts and applies a selection', (
     tester,
   ) async {
@@ -155,6 +212,7 @@ void main() {
         ...bundledFonts,
         'EasyReader',
         'Vzory pro dělení slov',
+        'Shizuku',
       ]) {
         expect(find.text(name), findsOneWidget);
       }

@@ -50,6 +50,7 @@ class EpubPackage {
   String? title;
   String? author;
   String? language;
+  String? cover;
   String? _nav;
   String? _ncx;
 
@@ -84,6 +85,7 @@ class EpubPackage {
     final spine = <(String, bool)>[];
     final authors = <String>[];
     String? tocId;
+    String? coverId;
     String? field;
     final value = StringBuffer();
     scanMarkup(
@@ -109,14 +111,16 @@ class EpubPackage {
               fallback: attrs['fallback'],
             );
             if (path == null) return;
-            if (attrs['properties']?.split(whitespace).contains('nav') ??
-                false) {
-              _nav = path;
-            }
+            final properties =
+                attrs['properties']?.split(whitespace) ?? const [];
+            if (properties.contains('nav')) _nav = path;
+            if (properties.contains('cover-image')) cover = path;
             if (type == 'application/x-dtbncx+xml' ||
                 path.toLowerCase().endsWith('.ncx')) {
               _ncx ??= path;
             }
+          case 'meta' when attrs['name']?.toLowerCase() == 'cover':
+            coverId = attrs['content'];
           case 'spine':
             tocId = attrs['toc'];
           case 'itemref':
@@ -147,6 +151,10 @@ class EpubPackage {
     if (authors.isNotEmpty) author = authors.join(', ');
     _nav ??= zip.resolve(opf, 'nav.xhtml') ?? zip.resolve(opf, 'toc.xhtml');
     _ncx = manifest[tocId]?.path ?? _ncx ?? zip.resolve(opf, 'toc.ncx');
+    if (manifest[coverId] case final item?
+        when item.type?.startsWith('image/') ?? false) {
+      cover ??= item.path;
+    }
     final linear = <String>{};
     final all = <String>[];
     for (final (ref, include) in spine) {
