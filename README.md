@@ -6,6 +6,8 @@ EasyReader reads EPUB books without DRM on Android and Linux. It was designed fo
 
 On Android, allow file access and put books in `Books` in shared storage. On Linux, EasyReader looks for `~/Books`, then `~/Knihy`, then the Documents folder. Choose a different folder in **Settings** or open an EPUB from a file manager.
 
+In **Settings → App language**, choose Čeština or English, or leave **System** selected to follow the device language.
+
 The font, spacing, margins, justification and hyphenation apply to all books. The clock, page numbers and percentage can be switched on separately. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
 
 ## Controls

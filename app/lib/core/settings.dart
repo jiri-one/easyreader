@@ -14,6 +14,9 @@ class Settings extends ChangeNotifier {
   final JsonFile _file;
   final Map<String, Object?> _values;
 
+  String? get appLanguage => _get('appLanguage', null);
+  set appLanguage(String? value) => _set('appLanguage', value);
+
   String get fontFamily => _get('fontFamily', 'Literata');
   set fontFamily(String value) => _set('fontFamily', value);
 

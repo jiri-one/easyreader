@@ -6,6 +6,8 @@ EasyReader je čtečka knih ve formátu EPUB bez ochrany DRM pro Android a Linux
 
 Na Androidu povolte přístup k souborům a knihy uložte do složky `Books` ve sdíleném úložišti. Na Linuxu čtečka hledá nejdřív `~/Books`, potom `~/Knihy` a nakonec složku Dokumenty. V **Nastavení** můžete vybrat jinou složku. Knihu lze otevřít i ze správce souborů.
 
+V nabídce **Nastavení → Jazyk aplikace** vyberte češtinu nebo angličtinu. Výchozí volba **Podle systému** převezme jazyk zařízení.
+
 Písmo, řádkování, okraje, zarovnání a dělení slov platí pro všechny knihy. Hodiny, čísla stránek a procenta lze zapnout zvlášť. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
 
 ## Ovládání

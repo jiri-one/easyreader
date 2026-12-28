@@ -107,6 +107,12 @@ abstract class AppLocalizations {
   /// **'Allow access to files'**
   String get allowFileAccess;
 
+  /// No description provided for @appLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'App language'**
+  String get appLanguage;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -173,6 +179,12 @@ abstract class AppLocalizations {
   /// **'Contents'**
   String get contents;
 
+  /// No description provided for @czechLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Čeština'**
+  String get czechLanguage;
+
   /// No description provided for @easyDictMissing.
   ///
   /// In en, this message translates to:
@@ -190,6 +202,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There are no EPUB books in this folder.'**
   String get emptyFolder;
+
+  /// No description provided for @englishLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get englishLanguage;
 
   /// No description provided for @fileAccessNeeded.
   ///
@@ -406,6 +424,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Line at the bottom'**
   String get statusLine;
+
+  /// No description provided for @systemLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get systemLanguage;
 
   /// No description provided for @translating.
   ///

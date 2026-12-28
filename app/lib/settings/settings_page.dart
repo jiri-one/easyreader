@@ -55,15 +55,6 @@ class SettingsPage extends StatelessWidget {
     final s = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
     final folder = settings.libraryFolder ?? defaultFolder;
-    final weights = [
-      s.weightNormal,
-      s.weightMedium,
-      s.weightSemiBold,
-      s.weightBold,
-    ];
-    final weight = Settings.fontWeights
-        .indexOf(settings.fontWeight)
-        .clamp(0, weights.length - 1);
     final rows = [
       _link(s.font, settings.fontFamily, () async {
         final next = await navigator.push<String>(
@@ -80,11 +71,12 @@ class SettingsPage extends StatelessWidget {
         Settings.fontSizes,
         (v) => settings.fontSize = v,
       ),
-      _step(s.fontWeight, weights[weight], weight.toDouble(), (
-        min: 0.0,
-        max: (weights.length - 1).toDouble(),
-        step: 1.0,
-      ), (v) => settings.fontWeight = Settings.fontWeights[v.toInt()]),
+      _choice(s.fontWeight, settings.fontWeight, Settings.fontWeights, [
+        s.weightNormal,
+        s.weightMedium,
+        s.weightSemiBold,
+        s.weightBold,
+      ], (v) => settings.fontWeight = v),
       _toggle(s.italic, settings.italic, (v) => settings.italic = v),
       _step(
         s.lineSpacing,
@@ -152,6 +144,13 @@ class SettingsPage extends StatelessWidget {
           if (next != null) settings.libraryFolder = next;
         },
       ),
+      _choice<String?>(
+        s.appLanguage,
+        settings.appLanguage,
+        const [null, 'cs', 'en'],
+        [s.systemLanguage, s.czechLanguage, s.englishLanguage],
+        (v) => settings.appLanguage = v,
+      ),
       _link(
         s.about,
         s.appTitle,
@@ -160,28 +159,34 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
     ];
+    final rowHeight = MediaQuery.textScalerOf(context)
+        .scale(42)
+        .clamp(54.0, 100.0);
     return LayoutBuilder(
-      builder: (context, box) => Column(
-        children: [
-          SizedBox(
-            height: (box.maxHeight * .2).clamp(96, 160),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Sample(settings),
+      builder: (context, box) {
+        final preview = (box.maxHeight * .2).clamp(96.0, 160.0);
+        final room = (box.maxHeight - rows.length * rowHeight - 1)
+            .floorToDouble();
+        return Column(
+          children: [
+            SizedBox(
+              height: room >= 96 && room < preview ? room : preview,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Sample(settings),
+              ),
             ),
-          ),
-          const Divider(),
-          Expanded(
-            child: PagedList(
-              itemCount: rows.length,
-              rowHeight: MediaQuery.textScalerOf(context)
-                  .scale(42)
-                  .clamp(54, 100),
-              itemBuilder: (_, i) => rows[i],
+            const Divider(),
+            Expanded(
+              child: PagedList(
+                itemCount: rows.length,
+                rowHeight: rowHeight,
+                itemBuilder: (_, i) => rows[i],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -230,6 +235,21 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       );
+
+  Widget _choice<T>(
+    String title,
+    T value,
+    List<T> values,
+    List<String> names,
+    ValueChanged<T> change,
+  ) {
+    final index = values.indexOf(value).clamp(0, values.length - 1);
+    return _step(title, names[index], index.toDouble(), (
+      min: 0.0,
+      max: (values.length - 1).toDouble(),
+      step: 1.0,
+    ), (next) => change(values[next.toInt()]));
+  }
 
   Widget _step(
     String title,

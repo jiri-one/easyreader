@@ -43,6 +43,8 @@ class EasyReaderApp extends StatefulWidget {
 
 class _EasyReaderAppState extends State<EasyReaderApp> {
   final _key = GlobalKey<NavigatorState>();
+  final _theme = einkTheme();
+  late String? _language = widget.settings.appLanguage;
   NavigatorState get _navigator => _key.currentState!;
   ReaderController? _initial;
 
@@ -52,6 +54,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
   @override
   void initState() {
     super.initState();
+    widget.settings.addListener(_languageChanged);
     if (widget.initialBook case final path?) _initial = _controller(path);
     widget.host.onOpenBook((path) {
       if (!mounted) return;
@@ -62,6 +65,11 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
         _openBook(path);
       }
     });
+  }
+
+  void _languageChanged() {
+    final next = widget.settings.appLanguage;
+    if (next != _language) setState(() => _language = next);
   }
 
   ReaderController _controller(String path) => ReaderController(
@@ -142,6 +150,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
 
   @override
   void dispose() {
+    widget.settings.removeListener(_languageChanged);
     _initial?.dispose();
     widget.easyDict.dispose();
     super.dispose();
@@ -149,10 +158,11 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'EasyReader',
+    onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+    locale: _language == null ? null : Locale(_language!),
     navigatorKey: _key,
     debugShowCheckedModeBanner: false,
-    theme: einkTheme(),
+    theme: _theme,
     themeAnimationDuration: Duration.zero,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

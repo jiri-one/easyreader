@@ -16,6 +16,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get allowFileAccess => 'Povolit přístup k souborům';
 
   @override
+  String get appLanguage => 'Jazyk aplikace';
+
+  @override
   String get appTitle => 'EasyReader';
 
   @override
@@ -50,6 +53,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get contents => 'Obsah';
 
   @override
+  String get czechLanguage => 'Čeština';
+
+  @override
   String get easyDictMissing =>
       'Překlad potřebuje aplikaci EasyDict a ta tu není nainstalovaná.';
 
@@ -59,6 +65,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get emptyFolder => 'V této složce nejsou žádné knihy EPUB.';
+
+  @override
+  String get englishLanguage => 'English';
 
   @override
   String get fileAccessNeeded =>
@@ -170,6 +179,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get statusLine => 'Řádek dole';
+
+  @override
+  String get systemLanguage => 'Podle systému';
 
   @override
   String get translating => 'Překládám…';

@@ -16,6 +16,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allowFileAccess => 'Allow access to files';
 
   @override
+  String get appLanguage => 'App language';
+
+  @override
   String get appTitle => 'EasyReader';
 
   @override
@@ -50,6 +53,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contents => 'Contents';
 
   @override
+  String get czechLanguage => 'Čeština';
+
+  @override
   String get easyDictMissing =>
       'Translations need the EasyDict app, which is not installed.';
 
@@ -59,6 +65,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emptyFolder => 'There are no EPUB books in this folder.';
+
+  @override
+  String get englishLanguage => 'English';
 
   @override
   String get fileAccessNeeded =>
@@ -170,6 +179,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusLine => 'Line at the bottom';
+
+  @override
+  String get systemLanguage => 'System';
 
   @override
   String get translating => 'Translating…';
