@@ -54,6 +54,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Překlad potřebuje aplikaci EasyDict a ta tu není nainstalovaná.';
 
   @override
+  String get easyDictOld =>
+      'EasyDict je nainstalovaný. Pro překlad v EasyReaderu ho aktualizujte.';
+
+  @override
   String get emptyFolder => 'V této složce nejsou žádné knihy EPUB.';
 
   @override
@@ -90,6 +94,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get hyphenate => 'Dělit slova';
+
+  @override
+  String get hyphenation => 'Vzory pro dělení slov';
 
   @override
   String get italic => 'Kurzíva';

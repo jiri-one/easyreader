@@ -30,6 +30,9 @@ class Host {
   Future<List<String>> fontFamilies() async =>
       await _channel.invokeListMethod<String>('fontFamilies') ?? const [];
 
+  Future<bool> easyDictInstalled() async =>
+      await _channel.invokeMethod<bool>('easyDictInstalled') ?? false;
+
   Future<void> toggleFullScreen() => _channel.invokeMethod('toggleFullScreen');
 
   Future<void> moveWindow() => _channel.invokeMethod('moveWindow');

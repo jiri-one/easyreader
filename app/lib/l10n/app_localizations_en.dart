@@ -54,6 +54,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Translations need the EasyDict app, which is not installed.';
 
   @override
+  String get easyDictOld =>
+      'EasyDict is installed. Update it to enable translation in EasyReader.';
+
+  @override
   String get emptyFolder => 'There are no EPUB books in this folder.';
 
   @override
@@ -90,6 +94,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hyphenate => 'Hyphenate words';
+
+  @override
+  String get hyphenation => 'Hyphenation patterns';
 
   @override
   String get italic => 'Italic';

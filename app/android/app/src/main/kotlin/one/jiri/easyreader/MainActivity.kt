@@ -33,6 +33,9 @@ class MainActivity : FlutterActivity() {
                 "folders" -> result.success(
                     mapOf("data" to filesDir.path, "books" to File(storage, "Books").path)
                 )
+                "easyDictInstalled" -> result.success(
+                    runCatching { packageManager.getPackageInfo("one.jiri.easydict", 0) }.isSuccess
+                )
                 "hasFileAccess" -> result.success(hasAccess())
                 "requestFileAccess" -> requestAccess(result)
                 "fontFamilies", "toggleFullScreen" -> result.success(null)

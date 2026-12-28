@@ -70,6 +70,10 @@ static void handle_call(FlMethodChannel*, FlMethodCall* call,
     result = fl_value_new_map();
     fl_value_set_string_take(result, "books", fl_value_new_string(books));
     fl_value_set_string_take(result, "data", fl_value_new_string(self->data));
+  } else if (g_str_equal(name, "easyDictInstalled")) {
+    g_autofree char* dict = g_find_program_in_path("easydict");
+    g_autofree char* api = g_find_program_in_path("easydict-api");
+    result = fl_value_new_bool(dict || api);
   } else if (g_str_equal(name, "hasFileAccess")) {
     result = fl_value_new_bool(TRUE);
   } else if (g_str_equal(name, "requestFileAccess")) {
@@ -121,11 +125,16 @@ static gboolean remember_size(GtkWidget* widget, GdkEventConfigure* event,
   return FALSE;
 }
 
-static void save_size(GtkWidget*, gpointer data) {
+static gboolean save_size(GtkWidget* widget, GdkEvent*, gpointer data) {
   auto* self = MY_APPLICATION(data);
+  const auto state = gdk_window_get_state(gtk_widget_get_window(widget));
+  if (!(state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) {
+    gtk_window_get_size(GTK_WINDOW(widget), &self->width, &self->height);
+  }
   g_autofree char* path = g_build_filename(self->data, "window", nullptr);
   g_autofree char* size = g_strdup_printf("%d %d", self->width, self->height);
   g_file_set_contents(path, size, -1, nullptr);
+  return FALSE;
 }
 
 static gboolean resize_edge(GtkWidget* widget, GdkEventButton* event,
@@ -173,7 +182,7 @@ static void activate(GApplication* app) {
   gtk_widget_set_size_request(GTK_WIDGET(window), 360, 360);
   gtk_window_set_default_size(window, self->width, self->height);
   g_signal_connect(window, "configure-event", G_CALLBACK(remember_size), self);
-  g_signal_connect(window, "destroy", G_CALLBACK(save_size), self);
+  g_signal_connect(window, "delete-event", G_CALLBACK(save_size), self);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   auto* view = fl_view_new(project);

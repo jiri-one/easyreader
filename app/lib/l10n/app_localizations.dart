@@ -179,6 +179,12 @@ abstract class AppLocalizations {
   /// **'Translations need the EasyDict app, which is not installed.'**
   String get easyDictMissing;
 
+  /// No description provided for @easyDictOld.
+  ///
+  /// In en, this message translates to:
+  /// **'EasyDict is installed. Update it to enable translation in EasyReader.'**
+  String get easyDictOld;
+
   /// No description provided for @emptyFolder.
   ///
   /// In en, this message translates to:
@@ -250,6 +256,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hyphenate words'**
   String get hyphenate;
+
+  /// No description provided for @hyphenation.
+  ///
+  /// In en, this message translates to:
+  /// **'Hyphenation patterns'**
+  String get hyphenation;
 
   /// No description provided for @italic.
   ///
