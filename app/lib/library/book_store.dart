@@ -7,6 +7,8 @@ class BookRecord {
     required this.path,
     required this.position,
     required this.progress,
+    this.title,
+    this.read,
   });
 
   final String id;
@@ -14,11 +16,19 @@ class BookRecord {
   final BookPosition position;
   final double progress;
 
+  /// Set for a copy, whose file name says nothing about the book.
+  final String? title;
+  final DateTime? read;
+
+  bool get inProgress => position != BookPosition.start && progress < 1;
+
   Map<String, Object> toJson() => {
     'path': path,
     'chapter': position.chapter,
     'offset': position.offset,
     'progress': progress,
+    'title': ?title,
+    'read': ?read?.millisecondsSinceEpoch,
   };
 }
 
@@ -35,12 +45,13 @@ class BookStore {
     _loaded = true;
     for (final MapEntry(:key, :value) in records.entries) {
       if (value
-          case {
-            'path': final String path,
-            'chapter': final int chapter,
-            'offset': final int offset,
-            'progress': final num progress,
-          }
+          case final Map<String, Object?> json &&
+              {
+                'path': final String path,
+                'chapter': final int chapter,
+                'offset': final int offset,
+                'progress': final num progress,
+              }
           when chapter >= 0 && offset >= 0) {
         // A replacement may have the same path and a different book ID.
         _byId[key] = _byPath[path] = BookRecord(
@@ -48,10 +59,22 @@ class BookStore {
           path: path,
           position: BookPosition(chapter, offset),
           progress: progress.clamp(0, 1).toDouble(),
+          title: switch (json['title']) {
+            final String title => title,
+            _ => null,
+          },
+          read: switch (json['read']) {
+            final int time when time.abs() < _latest =>
+              DateTime.fromMillisecondsSinceEpoch(time),
+            _ => null,
+          },
         );
       }
     }
   }
+
+  // DateTime throws for anything later.
+  static const _latest = 8640000000000000;
 
   final JsonFile _file;
   bool _loaded = false;
@@ -72,6 +95,13 @@ class BookStore {
   BookRecord? get last {
     _load();
     return _byId.values.lastOrNull;
+  }
+
+  /// The last book first, without books replaced by another at the same path.
+  List<BookRecord> get recent {
+    _load();
+    final books = _byId.values.where((book) => _byPath[book.path] == book);
+    return books.toList().reversed.toList();
   }
 
   void save(BookRecord record) {

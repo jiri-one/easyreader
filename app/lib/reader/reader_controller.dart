@@ -21,7 +21,7 @@ class ReaderController extends ChangeNotifier {
     required this.openBook,
     required this.settings,
     required this.store,
-    required String dataDirectory,
+    required this.dataDirectory,
     this.makePaginator = Paginator.new,
     this.makeIndex = PageIndex.new,
   }) : _cache = PageCache(dataDirectory);
@@ -30,6 +30,7 @@ class ReaderController extends ChangeNotifier {
   final FutureOr<Book> Function(String) openBook;
   final Settings settings;
   final BookStore store;
+  final String dataDirectory;
   final Paginator Function(Book, PageStyle) makePaginator;
   final PageIndex Function(Paginator, {Uint8List? saved}) makeIndex;
   final PageCache _cache;
@@ -44,6 +45,7 @@ class ReaderController extends ChangeNotifier {
   ReaderFailure? _failure;
   BookPosition _position = BookPosition.start;
   String? _unsavedBookId;
+  String? _title;
   Completer<void>? _lastTurn;
   int _revision = 0;
   int _number = 1;
@@ -74,6 +76,7 @@ class ReaderController extends ChangeNotifier {
       return;
     }
     _book = book;
+    if (path.startsWith('$dataDirectory/')) _title = book.title;
     if (book.chapterCount == 0) throw const EpubException('Empty book');
     final saved = store.byId(book.id)?.position;
     if (saved != null &&
@@ -291,7 +294,14 @@ class ReaderController extends ChangeNotifier {
     if (id == null) return;
     try {
       store.save(
-        BookRecord(id: id, path: path, position: _position, progress: progress),
+        BookRecord(
+          id: id,
+          path: path,
+          position: _position,
+          progress: progress,
+          title: _title,
+          read: DateTime.now(),
+        ),
       );
       _unsavedBookId = null;
     } on FileSystemException {

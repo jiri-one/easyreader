@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -9,32 +11,32 @@ class ReaderMenu extends StatelessWidget {
     super.key,
     required this.title,
     required this.onBooks,
+    required this.onReading,
     required this.onContents,
     required this.onSettings,
   });
 
   final String title;
   final VoidCallback onBooks;
+  final VoidCallback onReading;
   final VoidCallback onContents;
   final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
+    final width = MediaQuery.sizeOf(context).width;
     Widget item(IconData icon, String name, VoidCallback onPressed) => Expanded(
       child: EinkButton(
         onPressed: onPressed,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              children: [
-                Icon(icon, size: 32),
-                const SizedBox(height: 4),
-                Text(name, style: const TextStyle(fontSize: 18)),
-              ],
-            ),
+          child: Column(
+            children: [
+              Icon(icon, size: 32),
+              const SizedBox(height: 4),
+              Text(name, style: const TextStyle(fontSize: 18)),
+            ],
           ),
         ),
       ),
@@ -64,18 +66,23 @@ class ReaderMenu extends StatelessWidget {
                   ),
                 ),
               ),
-              if (MediaQuery.sizeOf(context).width >= 300)
-                const WindowButtons(),
+              if (width >= 300) const WindowButtons(),
             ],
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Row(
-              children: [
-                item(Icons.library_books_outlined, s.books, onBooks),
-                item(Icons.format_list_bulleted, s.contents, onContents),
-                item(Icons.settings_outlined, s.settings, onSettings),
-              ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: min(600, width)),
+              child: IntrinsicWidth(
+                child: Row(
+                  children: [
+                    item(Icons.library_books_outlined, s.books, onBooks),
+                    item(Icons.history, s.reading, onReading),
+                    item(Icons.format_list_bulleted, s.contents, onContents),
+                    item(Icons.settings_outlined, s.settings, onSettings),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

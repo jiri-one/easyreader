@@ -371,6 +371,12 @@ abstract class AppLocalizations {
   /// **'The dictionary has nothing for this word.'**
   String get notFound;
 
+  /// No description provided for @nothingRead.
+  ///
+  /// In en, this message translates to:
+  /// **'No book is in progress.'**
+  String get nothingRead;
+
   /// No description provided for @openEasyDict.
   ///
   /// In en, this message translates to:
@@ -400,6 +406,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Previous page'**
   String get previousPage;
+
+  /// No description provided for @reading.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get reading;
 
   /// No description provided for @retry.
   ///
@@ -436,6 +448,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System'**
   String get systemLanguage;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get today;
 
   /// No description provided for @translating.
   ///
@@ -490,6 +508,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Word spacing'**
   String get wordSpacing;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday'**
+  String get yesterday;
 }
 
 class _AppLocalizationsDelegate

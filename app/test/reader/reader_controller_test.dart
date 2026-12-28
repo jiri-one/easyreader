@@ -171,7 +171,14 @@ void main() {
     expect(r.builds, 1);
     expect(r.store.byPath('book.epub'), isNull);
     expect(r.store.byPath('new/book.epub')!.position, moved.position);
+    expect(r.store.last!.title, isNull);
+    expect(DateTime.now().difference(r.store.last!.read!).inMinutes, 0);
     moved.dispose();
+    final copy = r.create(path: '${r.directory.path}/books/1.epub');
+    await copy.layout(normal);
+    await paint(tester);
+    expect(r.store.last!.title, 'The evening train');
+    copy.dispose();
     r.book.id = 'other';
     final other = r.controller = r.create(path: 'new/book.epub');
     await other.layout(normal);

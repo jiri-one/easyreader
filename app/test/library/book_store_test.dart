@@ -52,15 +52,38 @@ void main() {
     expect(open().last?.id, 'c');
   });
 
+  test('recent books are newest first, with the title and the day', () {
+    final day = DateTime(2026, 12, 24, 20);
+    open()
+      ..save(record('old', 'replaced.epub', 0.1))
+      ..save(
+        BookRecord(
+          id: 'copy',
+          path: 'copy.epub',
+          position: const BookPosition(1, 2),
+          progress: 0.2,
+          title: 'A copied book',
+          read: day,
+        ),
+      )
+      ..save(record('new', 'replaced.epub', 0.3));
+    final recent = open().recent;
+    expect(recent.map((book) => book.id), ['new', 'copy']);
+    expect(recent.map((book) => book.title), [null, 'A copied book']);
+    expect(recent.map((book) => book.read), [null, day]);
+  });
+
   test('one bad record harms neither the others nor the next save', () {
     File(path).writeAsStringSync('''{
-      "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5},
+      "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5,
+        "title": 7, "read": 9223372036854775807},
       "endless": {"path": "a.epub", "chapter": 0, "offset": 0, "progress": 1e309},
       "negative": {"path": "b.epub", "chapter": -1, "offset": 0, "progress": 0},
       "short": {"path": "c.epub"}, "list": []
     }''');
     final store = open();
     expect(store.byId('endless')?.progress, 1);
+    expect([store.byId('good')?.title, store.byId('good')?.read], [null, null]);
     expect([store.byId('negative'), store.byId('short')], [null, null]);
     store.save(record('new', 'new.epub', 0.1));
     expect(open().byId('good')?.position, const BookPosition(1, 2));

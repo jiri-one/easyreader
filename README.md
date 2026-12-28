@@ -2,7 +2,7 @@
 
 [Česky](README.cs.md)
 
-EasyReader reads EPUB books without DRM on Android and Linux. It was designed for the BOOX Leaf2. The black-and-white interface uses whole pages, including in lists. The app opens the last book where you left off and shows progress beside each filename.
+EasyReader reads EPUB books without DRM on Android and Linux. It was designed for the BOOX Leaf2. The black-and-white interface uses whole pages, including in lists. The app opens the last book where you left off and shows progress beside each filename. **In progress**, in the reader menu and above the files, switches quickly between the books you have started. The last one read comes first.
 
 On Android, allow file access and put books in `Books` in shared storage. On Linux, EasyReader looks for `~/Books`, then `~/Knihy`, then the Documents folder. Choose a different folder in **Settings** or open an EPUB from a file manager.
 
@@ -13,9 +13,9 @@ The font, line and word spacing, margins, justification and hyphenation apply to
 ## Controls
 
 - Tap the right half or swipe left to go forward. Tap the left half or swipe right to go back. The page and volume buttons, arrow keys and mouse wheel also turn pages. Turn the device upside down and the touches and page buttons turn with it.
-- Tap the top edge, swipe down or press `M` or `F10` for books, contents and settings. Back or `Esc` closes the panel, returns from a link or takes you to the books.
+- Tap the top edge, swipe down or press `M` or `F10` for books, books in progress, contents and settings. Back or `Esc` closes the panel, returns from a link or takes you to the books.
 - Hold a word to look it up. Drag to select a passage. This needs EasyDict with its reader API (`easydict-api` on Linux). For offline text translation, download the corresponding model in EasyDict.
-- In a book, use `Space` and `Shift+Space` to turn pages, `Home` and `End` for the first and last pages, `T` for contents, `I` for the hidden bottom line and `+` or `-` for font size. `F11` toggles full screen on Linux.
+- In a book, use `Space` and `Shift+Space` to turn pages, `Home` and `End` for the first and last pages, `T` for contents, `R` for books in progress, `I` for the hidden bottom line and `+` or `-` for font size. `F11` toggles full screen on Linux.
 - In a list, swipe up or left for the next page, down or right for the previous one. Use `Tab` to focus a row and `Enter` to open it.
 
 ## Build

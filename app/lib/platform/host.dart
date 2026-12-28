@@ -37,12 +37,15 @@ class Host {
   Future<void> maximizeWindow() => _channel.invokeMethod('maximizeWindow');
   Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
 
-  Future<String?> initialBook(String? last) async =>
-      switch (await _channel.invokeMethod<Object>('initialBook', last)) {
-        {'pending': true} => null,
-        String path => path,
-        _ => last != null && await File(last).exists() ? last : null,
-      };
+  /// The last book comes first. Android deletes its copies of any others.
+  Future<String?> initialBook(List<String> kept) async {
+    final last = kept.firstOrNull;
+    return switch (await _channel.invokeMethod<Object>('initialBook', kept)) {
+      {'pending': true} => null,
+      String path => path,
+      _ => last != null && await File(last).exists() ? last : null,
+    };
+  }
 
   void onOpenBook(void Function(String? path) open) =>
       _channel.setMethodCallHandler((call) async {

@@ -153,6 +153,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get notFound => 'Slovník k tomuto slovu nic nemá.';
 
   @override
+  String get nothingRead => 'Žádná kniha není rozečtená.';
+
+  @override
   String get openEasyDict => 'Otevřít v EasyDictu';
 
   @override
@@ -166,6 +169,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get previousPage => 'Předchozí stránka';
+
+  @override
+  String get reading => 'Rozečtené';
 
   @override
   String get retry => 'Zkusit znovu';
@@ -185,6 +191,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get systemLanguage => 'Podle systému';
+
+  @override
+  String get today => 'dnes';
 
   @override
   String get translating => 'Překládám…';
@@ -212,4 +221,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get wordSpacing => 'Mezery mezi slovy';
+
+  @override
+  String get yesterday => 'včera';
 }

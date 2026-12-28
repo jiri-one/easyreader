@@ -8,6 +8,7 @@ import '../platform/host.dart';
 import '../ui/button.dart';
 import '../ui/header.dart';
 import '../ui/paged_list.dart';
+import 'book_row.dart';
 import 'book_store.dart';
 import 'folder.dart';
 
@@ -18,6 +19,7 @@ class FolderPage extends StatefulWidget {
     required this.root,
     required BookStore this.store,
     required Future<void> Function(String) this.onOpenBook,
+    required Future<void> Function() this.onReading,
     required VoidCallback this.onSettings,
     required this.host,
   });
@@ -29,12 +31,14 @@ class FolderPage extends StatefulWidget {
     required this.host,
   }) : store = null,
        onOpenBook = null,
+       onReading = null,
        onSettings = null;
 
   final String initialFolder;
   final String root;
   final BookStore? store;
   final Future<void> Function(String)? onOpenBook;
+  final Future<void> Function()? onReading;
   final VoidCallback? onSettings;
   final Host host;
 
@@ -123,6 +127,11 @@ class _FolderPageState extends State<FolderPage> {
     }
   }
 
+  Future<void> _reading() async {
+    await widget.onReading!();
+    if (mounted) _read();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -143,6 +152,21 @@ class _FolderPageState extends State<FolderPage> {
         title: _choosing ? s.booksFolder : s.books,
         back: _choosing,
         actions: [
+          if (widget.onReading != null)
+            if (MediaQuery.sizeOf(context).width < 420)
+              EinkIcon(
+                icon: Icons.history,
+                label: s.reading,
+                onPressed: _reading,
+              )
+            else
+              EinkButton(
+                onPressed: _reading,
+                child: Row(
+                  spacing: 6,
+                  children: [const Icon(Icons.history), Text(s.reading)],
+                ),
+              ),
           if (widget.onSettings case final open?)
             EinkIcon(
               icon: Icons.settings_outlined,
@@ -249,65 +273,12 @@ class _FolderPageState extends State<FolderPage> {
       onOpen: (index) => _open(items[index]),
       itemBuilder: (_, index) {
         final entry = items[index];
-        return _Row(entry, widget.store?.byPath(entry.path)?.progress);
+        return BookRow(
+          entry.name,
+          folder: entry.folder,
+          progress: widget.store?.byPath(entry.path)?.progress,
+        );
       },
     );
   }
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.entry, this.progress);
-
-  final FolderEntry entry;
-  final double? progress;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    spacing: 12,
-    children: [
-      Icon(entry.folder ? Icons.folder_outlined : Icons.menu_book_outlined),
-      Expanded(
-        child: Text(
-          entry.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15.5,
-            height: 1.15,
-            fontWeight: entry.folder ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
-      ),
-      if (progress case final value?)
-        if (value >= 1)
-          Text(
-            AppLocalizations.of(context).finished,
-            style: const TextStyle(fontSize: 15),
-          )
-        else
-          SizedBox(
-            width: 68,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                Text(
-                  '${(value * 100 + 1e-6).floor().clamp(0, 99)}%',
-                  style: const TextStyle(fontSize: 15),
-                ),
-                Container(
-                  height: 5,
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(border: Border.all()),
-                  child: FractionallySizedBox(
-                    widthFactor: value.clamp(0.0, 1.0),
-                    heightFactor: 1,
-                    child: const ColoredBox(color: Colors.black),
-                  ),
-                ),
-              ],
-            ),
-          ),
-    ],
-  );
 }

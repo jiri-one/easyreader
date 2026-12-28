@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-EasyReader je čtečka knih ve formátu EPUB bez ochrany DRM pro Android a Linux. Vznikla pro BOOX Leaf2. Má černobílé rozhraní a po stránkách se listuje i v seznamech. Při spuštění otevře poslední knihu tam, kde jste skončili. Vedle názvu souboru ukazuje, kolik už máte přečteno.
+EasyReader je čtečka knih ve formátu EPUB bez ochrany DRM pro Android a Linux. Vznikla pro BOOX Leaf2. Má černobílé rozhraní a po stránkách se listuje i v seznamech. Při spuštění otevře poslední knihu tam, kde jste skončili. Vedle názvu souboru ukazuje, kolik už máte přečteno. Seznam **Rozečtené** v nabídce při čtení i nad soubory slouží k rychlému přepínání mezi knihami. Naposledy čtená je nahoře.
 
 Na Androidu povolte přístup k souborům a knihy uložte do složky `Books` ve sdíleném úložišti. Na Linuxu čtečka hledá nejdřív `~/Books`, potom `~/Knihy` a nakonec složku Dokumenty. V **Nastavení** můžete vybrat jinou složku. Knihu lze otevřít i ze správce souborů.
 
@@ -13,9 +13,9 @@ Písmo, řádkování, mezery mezi slovy, okraje, zarovnání a dělení slov pl
 ## Ovládání
 
 - Klepnutím na pravou polovinu nebo tahem doleva otočíte stránku dopředu. Klepnutím vlevo nebo tahem doprava se vrátíte. Listovat lze i tlačítky pro stránky a hlasitost, šipkami a kolečkem myši. Když zařízení otočíte vzhůru nohama, otočí se s textem i dotyky a tlačítka.
-- Klepnutím na horní okraj, tahem dolů nebo klávesou `M` či `F10` otevřete nabídku knih, obsahu a nastavení. Tlačítko Zpět nebo `Esc` zavře panel, vrátí vás z odkazu nebo otevře seznam knih.
+- Klepnutím na horní okraj, tahem dolů nebo klávesou `M` či `F10` otevřete nabídku knih, rozečtených knih, obsahu a nastavení. Tlačítko Zpět nebo `Esc` zavře panel, vrátí vás z odkazu nebo otevře seznam knih.
 - Podržením prstu na slově vyvoláte slovník. Tažením vyberete delší text. Je k tomu potřeba EasyDict s rozhraním pro čtečku (na Linuxu `easydict-api`). Pro překlad textu bez připojení si v EasyDictu stáhněte model pro příslušný směr překladu.
-- V knize listujete také mezerníkem a kombinací `Shift+mezerník`. `Home` a `End` přejdou na začátek a konec knihy, `T` otevře obsah, `I` ukáže skrytý řádek dole, `+` a `-` mění velikost písma. `F11` na Linuxu přepíná zobrazení přes celou obrazovku.
+- V knize listujete také mezerníkem a kombinací `Shift+mezerník`. `Home` a `End` přejdou na začátek a konec knihy, `T` otevře obsah, `R` rozečtené knihy, `I` ukáže skrytý řádek dole, `+` a `-` mění velikost písma. `F11` na Linuxu přepíná zobrazení přes celou obrazovku.
 - V seznamu přejdete tahem nahoru nebo doleva na další stránku, tahem dolů nebo doprava na předchozí. Klávesou `Tab` vyberete řádek a klávesou `Enter` ho otevřete.
 
 ## Sestavení

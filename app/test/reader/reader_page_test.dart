@@ -44,6 +44,7 @@ class Screen {
   final dict = FakeDictionary();
   final host = TestHost();
   int books = 0;
+  int reading = 0;
   int contents = 0;
   int settings = 0;
   int get number => reader.controller.pageNumber;
@@ -71,6 +72,9 @@ class Screen {
           easyDict: dict,
           host: host,
           onBooks: () => books++,
+          onReading: () async {
+            reading++;
+          },
           onContents: (controller) async {
             contents++;
           },
@@ -619,7 +623,7 @@ void main() {
     );
   });
 
-  testWidgets('the menu shows a long title in full above three large buttons', (
+  testWidgets('the menu shows a long title in full above four equal buttons', (
     tester,
   ) async {
     final s = Screen(TestReader());
@@ -635,7 +639,7 @@ void main() {
       isFalse,
     );
     final rects = [
-      for (final label in ['Books', 'Contents', 'Settings'])
+      for (final label in ['Books', 'In progress', 'Contents', 'Settings'])
         tester.getRect(
           find.ancestor(
             of: find.text(label),
@@ -643,13 +647,18 @@ void main() {
           ),
         ),
     ];
-    for (final rect in rects) {
+    for (final (i, rect) in rects.indexed) {
       expect(rect.top, greaterThanOrEqualTo(tester.getRect(title).bottom));
-      expect(rect.height, greaterThanOrEqualTo(64));
-      expect(rect.width, closeTo(200, 1));
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.width, closeTo(rects.first.width, .01));
+      expect(rect.left, closeTo(i * rect.width, .01));
     }
-    expect(rects[0].right, rects[1].left);
-    expect(rects[1].right, rects[2].left);
+    await tester.tap(find.text('In progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('In progress'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pumpAndSettle();
+    expect(s.reading, 2);
   });
 
   testWidgets('the bottom line can wait for a tap at the bottom edge', (

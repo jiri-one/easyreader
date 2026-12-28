@@ -9,6 +9,7 @@ import 'epub/model.dart';
 import 'l10n/app_localizations.dart';
 import 'library/book_store.dart';
 import 'library/folder_page.dart';
+import 'library/reading_page.dart';
 import 'platform/host.dart';
 import 'reader/contents_page.dart';
 import 'reader/reader_controller.dart';
@@ -59,14 +60,17 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     widget.settings.addListener(_languageChanged);
     if (widget.initialBook case final path?) _initial = _controller(path);
     widget.host.onOpenBook((path) {
-      if (!mounted) return;
-      _navigator.popUntil((route) => route.isFirst);
-      if (_initial != null) {
-        _replaceInitial(_controller(path));
-      } else {
-        _openBook(path);
-      }
+      if (mounted) _switchBook(path);
     });
+  }
+
+  Future<void> _switchBook(String? path) async {
+    _navigator.popUntil((route) => route.isFirst);
+    if (_initial != null) {
+      _replaceInitial(_controller(path));
+    } else {
+      await _openBook(path);
+    }
   }
 
   void _languageChanged() {
@@ -99,6 +103,15 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     await route.completed;
     controller.dispose();
     if (mounted) setState(() {});
+  }
+
+  Future<void> _reading({String? current}) async {
+    final path = await _navigator.push<String>(
+      instantRoute((_) => ReadingPage(store: widget.store)),
+    );
+    if (path == null || path == current) return;
+    unawaited(widget.host.dropPendingBook());
+    await _switchBook(path);
   }
 
   Future<void> _settings() async {
@@ -146,6 +159,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
   Widget _reader(ReaderController controller, VoidCallback back) => ReaderPage(
     controller: controller,
     onBooks: back,
+    onReading: () => _reading(current: controller.path),
     onContents: _contents,
     onSettings: _settings,
     host: widget.host,
@@ -188,6 +202,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
               unawaited(widget.host.dropPendingBook());
               return _openBook(path);
             },
+            onReading: _reading,
             onSettings: _settings,
           ),
   );

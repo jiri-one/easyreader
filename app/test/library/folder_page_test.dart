@@ -42,6 +42,7 @@ void main() {
       initialFolder: path ?? root.path,
       store: store,
       onOpenBook: (path) async => opened.add(path),
+      onReading: () async => opened.add('reading'),
       onSettings: () => opened.add('settings'),
     ),
   );
@@ -128,6 +129,31 @@ void main() {
       expect(find.text('Shelf'), findsOneWidget);
     },
   );
+
+  testWidgets('started books are one tap away in a window of any width', (
+    tester,
+  ) async {
+    final book = File('${root.path}/Title.epub')..createSync();
+    addTearDown(tester.view.reset);
+    for (final width in [360.0, 420.0]) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 800);
+      await tester.pumpWidget(browser());
+      await waitForFolder(tester);
+      record('book', book.path, width / 1000);
+      await tester.tap(find.bySemanticsLabel('In progress'));
+      final progress = find.text('${width ~/ 10}%');
+      for (var i = 0; i < 100 && progress.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      expect(progress, findsOneWidget);
+    }
+    expect(opened, ['reading', 'reading']);
+  });
 
   testWidgets('restores a late book and the page that led to a subfolder', (
     tester,

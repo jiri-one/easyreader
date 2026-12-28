@@ -46,17 +46,20 @@
   "noContents": "This book has no table of contents.",
   "noSubfolders": "There are no subfolders here.",
   "notFound": "The dictionary has nothing for this word.",
+  "nothingRead": "No book is in progress.",
   "openEasyDict": "Open in EasyDict",
   "pages": "Pages",
   "parentFolder": "Parent folder",
   "percent": "Percent",
   "previousPage": "Previous page",
+  "reading": "In progress",
   "retry": "Try again",
   "sample": "The evening train was late again. She closed the book, looked out of the window and wondered how far the road could lead.",
   "settings": "Settings",
   "statusLine": "Line at the bottom",
   "statusOnTap": "Bottom line only on tap",
   "systemLanguage": "System",
+  "today": "today",
   "translating": "Translating…",
   "translationFailed": "The translation failed.",
   "translator": "Text translation",
@@ -65,5 +68,6 @@
   "weightMedium": "Medium",
   "weightNormal": "Normal",
   "weightSemiBold": "Semi-bold",
-  "wordSpacing": "Word spacing"
+  "wordSpacing": "Word spacing",
+  "yesterday": "yesterday"
 }

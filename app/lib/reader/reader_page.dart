@@ -28,6 +28,7 @@ class ReaderPage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onBooks,
+    required this.onReading,
     required this.onContents,
     required this.onSettings,
     this.host = const Host(),
@@ -36,6 +37,7 @@ class ReaderPage extends StatefulWidget {
 
   final ReaderController controller;
   final VoidCallback onBooks;
+  final Future<void> Function() onReading;
   final Future<void> Function(ReaderController) onContents;
   final Future<void> Function() onSettings;
   final Host host;
@@ -291,6 +293,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
           _bar == _Bar.status ? _dismiss() : _show(_Bar.status);
         case LogicalKeyboardKey.keyT:
           _contents();
+        case LogicalKeyboardKey.keyR:
+          _open(widget.onReading);
         case LogicalKeyboardKey.add:
         case LogicalKeyboardKey.numpadAdd:
         case LogicalKeyboardKey.equal:
@@ -447,6 +451,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               child: ReaderMenu(
                 title: _reader.book!.title,
                 onBooks: _books,
+                onReading: () => _open(widget.onReading),
                 onContents: _contents,
                 onSettings: () => _open(widget.onSettings),
               ),

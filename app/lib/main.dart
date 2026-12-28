@@ -21,7 +21,10 @@ Future<void> main() async {
   if (!await fonts.load(settings.fontFamily)) {
     settings.fontFallback = bundledFonts.first;
   }
-  final initial = await host.initialBook(store.last?.path);
+  final initial = await host.initialBook([
+    for (final (i, book) in store.recent.indexed)
+      if (i == 0 || book.inProgress) book.path,
+  ]);
   runApp(
     EasyReaderApp(
       host: host,

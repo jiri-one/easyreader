@@ -50,6 +50,13 @@ String _sortKey(String name) {
 final _parts = RegExp(r'ch|[áčďéěíňóřšťúůýž]|\d+');
 final _zeroes = RegExp(r'^0+');
 
+String bookName(String path) {
+  final name = path.substring(path.lastIndexOf('/') + 1);
+  return name.toLowerCase().endsWith('.epub')
+      ? name.substring(0, name.length - 5)
+      : name;
+}
+
 Future<List<FolderEntry>> listFolder(
   String path, {
   required bool foldersOnly,
@@ -63,9 +70,7 @@ Future<List<FolderEntry>> listFolder(
         entity is File &&
         name.toLowerCase().endsWith('.epub') &&
         name.length > 5) {
-      entries.add(
-        FolderEntry(entity.path, name.substring(0, name.length - 5), false),
-      );
+      entries.add(FolderEntry(entity.path, bookName(name), false));
     }
   }
   return entries..sort();

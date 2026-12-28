@@ -44,9 +44,9 @@ class BookFiles(context: Context, private val storage: File) {
         }
     }
 
-    // The browser does not list the copies, so only the last book can be opened again.
-    fun removeImports(last: String) {
-        imports.listFiles()?.forEach { if (it.path != last) it.delete() }
+    fun keepImports(paths: List<String>) {
+        // Without any path the history may just be unreadable.
+        if (paths.isNotEmpty()) imports.listFiles()?.forEach { if (it.path !in paths) it.delete() }
     }
 
     private fun shared(path: String?): String? {

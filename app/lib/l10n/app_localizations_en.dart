@@ -153,6 +153,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notFound => 'The dictionary has nothing for this word.';
 
   @override
+  String get nothingRead => 'No book is in progress.';
+
+  @override
   String get openEasyDict => 'Open in EasyDict';
 
   @override
@@ -166,6 +169,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get previousPage => 'Previous page';
+
+  @override
+  String get reading => 'In progress';
 
   @override
   String get retry => 'Try again';
@@ -185,6 +191,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemLanguage => 'System';
+
+  @override
+  String get today => 'today';
 
   @override
   String get translating => 'Translating…';
@@ -212,4 +221,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wordSpacing => 'Word spacing';
+
+  @override
+  String get yesterday => 'yesterday';
 }

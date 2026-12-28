@@ -6,8 +6,10 @@ import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/library/book_store.dart';
+import 'package:easyreader/library/reading_page.dart';
 import 'package:easyreader/main.dart' as reader;
 import 'package:easyreader/platform/host.dart';
+import 'package:easyreader/reader/reader_controller.dart';
 import 'package:easyreader/reader/reader_page.dart';
 import 'package:easyreader/settings/fonts.dart';
 import 'package:easyreader/translate/client.dart';
@@ -66,12 +68,23 @@ File _book() => archive({
   'a.xhtml': '<html><body><p>The first page</p></body></html>',
 });
 
+String _novel(String root, String title) => archive({
+  'META-INF/container.xml': '<rootfile full-path="package.opf"/>',
+  'package.opf':
+      '''
+        <package><metadata><title>$title</title></metadata>
+          <manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest>
+          <spine><itemref idref="a"/><itemref idref="a"/><itemref idref="a"/></spine>
+        </package>''',
+  'a.xhtml': '<html><body><p>A page of $title</p></body></html>',
+}).renameSync('$root/$title.epub').path;
+
 const _channel = MethodChannel('easyreader/host');
 
 Future<EasyReaderApp> _start(
   WidgetTester tester,
   String root, {
-  Object? initial,
+  Object? Function(List<Object?> kept)? initial,
 }) async {
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(
@@ -79,7 +92,7 @@ Future<EasyReaderApp> _start(
     (call) async => switch (call.method) {
       'folders' => {'data': root, 'books': root},
       'fontFamilies' => ['Georgia'],
-      'initialBook' => initial,
+      'initialBook' => initial?.call(call.arguments as List<Object?>),
       _ => null,
     },
   );
@@ -106,15 +119,32 @@ void main() {
   ) async {
     final root = _folder();
     final last = File('$root/previous.epub')..createSync();
-    BookStore(JsonFile('$root/progress.json')).save(
-      BookRecord(
-        id: 'previous',
-        path: last.path,
-        position: BookPosition.start,
-        progress: .5,
-      ),
+    final store = BookStore(JsonFile('$root/progress.json'));
+    for (final (path, offset, progress) in [
+      ('started', 7, .5),
+      ('finished', 7, 1.0),
+      ('untouched', 0, .1),
+      (last.path, 0, .5),
+    ]) {
+      store.save(
+        BookRecord(
+          id: path,
+          path: path,
+          position: BookPosition(0, offset),
+          progress: progress,
+        ),
+      );
+    }
+    List<Object?>? kept;
+    final app = await _start(
+      tester,
+      root,
+      initial: (paths) {
+        kept = paths;
+        return {'pending': true};
+      },
     );
-    final app = await _start(tester, root, initial: {'pending': true});
+    expect(kept, [last.path, 'started']);
     expect(app.initialBook, isNull);
     await waitForFolder(tester);
     expect(find.text('previous'), findsOneWidget);
@@ -264,5 +294,66 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('book'), findsOneWidget);
+  });
+
+  testWidgets('started books switch from the reader and from the browser', (
+    tester,
+  ) async {
+    final root = _folder();
+    final [first, second] = [
+      for (final title in ['First', 'Second']) _novel(root, title),
+    ];
+    final host = _Host();
+    final app = _app(root, host, initialBook: first);
+    app.settings
+      ..hyphenate = false
+      ..hintShown = true;
+    ReaderController reader() =>
+        tester.widget<ReaderPage>(find.byType(ReaderPage)).controller;
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(String title) async {
+      expect(find.byType(ReadingPage), findsOneWidget);
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReadingPage), findsNothing);
+    }
+
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.keyR);
+    expect(find.text('No book is in progress.'), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.pageDown);
+    final opened = reader();
+    await press(LogicalKeyboardKey.keyR);
+    await choose('First');
+    expect(reader(), opened);
+    expect(host.dropped, 0);
+
+    host.open(second);
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.pageDown);
+    await press(LogicalKeyboardKey.keyR);
+    await choose('First');
+    expect([reader().path, reader().pageNumber], [first, 2]);
+    expect(host.dropped, 1);
+
+    await press(LogicalKeyboardKey.escape);
+    await waitForFolder(tester);
+    await tester.tap(find.text('In progress'));
+    await tester.pumpAndSettle();
+    await choose('Second');
+    expect([reader().path, reader().pageNumber], [second, 2]);
+    await press(LogicalKeyboardKey.keyR);
+    await choose('First');
+    expect(reader().path, first);
+    await press(LogicalKeyboardKey.escape);
+    await waitForFolder(tester);
+    expect(find.byType(ReaderPage), findsNothing);
+    expect(find.text('66%'), findsNWidgets(2));
   });
 }
