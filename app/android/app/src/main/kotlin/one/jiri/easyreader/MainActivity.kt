@@ -32,7 +32,9 @@ class MainActivity : FlutterActivity() {
     private var request = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (savedInstanceState == null) launch = intent
+        // The list of recent apps repeats the first intent after a restart of the device.
+        val repeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !repeated) launch = intent
         super.onCreate(savedInstanceState)
     }
 
