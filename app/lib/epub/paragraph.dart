@@ -103,7 +103,7 @@ class Paragraph {
 
   Block finish(int offset, BlockStyle style, String? language) {
     if (_text.length == 1 && _images != null) {
-      return ImageBlock(offset, style, _images![0]!);
+      return ImageBlock(offset, style, _images![0]!, link: _current!.link);
     }
     _runs.add(TextRun(_text.length, _current!));
     return TextBlock(

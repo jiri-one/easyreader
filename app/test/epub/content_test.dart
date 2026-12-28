@@ -69,7 +69,7 @@ void main() {
       <script>if (a < b) bad()</script><p>A <i>broken <b>sentence</i>.</b>
       <p>B <ruby>東<rp>(</rp><rt>higashi</rt><rp>)</rp></ruby>
       <span hidden>hidden</span><form><p>form</p></form>
-      <video>video</video><audio>audio</audio><span aria-hidden="true">invisible</span>
+      <video>video</video><audio>audio</audio><span style="visibility:hidden">hidden</span>
       <div style="display:none"><p>secret</p></div><p>end''');
     expect(result.map((v) => v.text), [
       'A broken sentence.',
@@ -78,6 +78,25 @@ void main() {
     ]);
     expect(styleAt(result.first, 'sentence').bold, isTrue);
     expect(styleAt(result.first, '.').bold, isFalse);
+  });
+
+  test('aria-hidden initials and linked note markers stay visible', () {
+    final block = texts(
+      '<p><span aria-hidden="true">O</span>nce'
+      '<a href="#fn"><sup aria-hidden="true">1</sup></a>.</p>',
+    ).single;
+    expect(block.text, 'Once1.');
+    expect(styleAt(block, '1').link, const LinkTarget(0, 'fn'));
+  });
+
+  test('hidden note anchors lead to the note body', () {
+    final chapter = openBook('''<p>Text<a href="#fn">1</a></p>
+      <aside hidden epub:type="sidebar">Hidden</aside>
+      <aside hidden epub:type="other footnote" id="fn"><p>Body</p></aside>
+      <p>Next</p>''').chapter(0);
+    final blocks = chapter.blocks.cast<TextBlock>();
+    expect(blocks.map((b) => b.text), ['Text1', 'Body', 'Next']);
+    expect(chapter.anchors['fn'], blocks[1].start);
   });
 
   test(
@@ -120,6 +139,45 @@ void main() {
     expect(styleAt(result[1], 'Label').bold, isTrue);
     expect(styleAt(result[1], 'A').bold, isFalse);
     expect(styleAt(result[1], 'B').italic, isTrue);
+  });
+
+  test('nested rows keep the outer cell separator', () {
+    final blocks = texts('''<table><tr><td>one<table>
+      <tr><td>two</td><td>three</td></tr></table>four</td><td>five</td></tr>
+      <tr><td>six</td><td>seven</td></tr></table>''');
+    expect(blocks.map((b) => b.text), [
+      'one two | three four | five',
+      'six | seven',
+    ]);
+  });
+
+  test('SVG definitions and metadata do not count as visible artwork', () {
+    final chapter = openBook(
+      '''<svg><defs><path/><image href="unused.gif"/></defs>
+      <metadata><info/></metadata><title>Cover</title><desc>Book</desc>
+      <style>g { fill: black }</style><g><image href="cover.gif"/></g></svg>''',
+      resources: {
+        'OPS/Text/cover.gif': [1],
+        'OPS/Text/unused.gif': [2],
+      },
+    ).chapter(0);
+    expect(
+      (chapter.blocks.single as ImageBlock).image.path,
+      'OPS/Text/cover.gif',
+    );
+  });
+
+  test('a standalone image keeps the surrounding link', () {
+    final chapter = openBook(
+      '<p><a href="#end"><img src="pic.gif"/></a></p><p id="end">End</p>',
+      resources: {
+        'OPS/Text/pic.gif': [1],
+      },
+    ).chapter(0);
+    expect(
+      (chapter.blocks.first as ImageBlock).link,
+      const LinkTarget(0, 'end'),
+    );
   });
 
   test(

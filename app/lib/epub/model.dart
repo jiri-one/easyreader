@@ -111,9 +111,10 @@ final class TextBlock extends Block {
 }
 
 final class ImageBlock extends Block {
-  const ImageBlock(super.start, super.style, this.image);
+  const ImageBlock(super.start, super.style, this.image, {this.link});
 
   final InlineImage image;
+  final LinkTarget? link;
 }
 
 final class RuleBlock extends Block {

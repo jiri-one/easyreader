@@ -10,6 +10,15 @@ import 'paragraph.dart';
 
 final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
 
+const _svgMetadata = {'defs', 'title', 'desc', 'metadata', 'style'};
+const _noteTypes = {'footnote', 'endnote', 'note', 'rearnote'};
+
+bool _isNote(String tag, Attributes attrs) =>
+    tag == 'aside' &&
+    (attrs['epub:type'] ?? attrs['type'] ?? '')
+        .split(whitespace)
+        .any(_noteTypes.contains);
+
 const _skip = {
   'head',
   'script',
@@ -50,6 +59,7 @@ class ChapterReader {
   final _anchors = <String, int>{};
   final _frames = <_Frame>[];
   final _lists = <ListMarker>[];
+  late final _rows = <int>[];
   late var _paragraph = Paragraph(_anchors);
   var _skipDepth = 0;
   var _cells = -1;
@@ -57,6 +67,7 @@ class ChapterReader {
   var _break = false;
   String? _marker;
   var _svg = false;
+  var _svgSkip = 0;
   InlineImage? _svgImage;
 
   int get _offset => _blocks.isEmpty ? 0 : _blocks.last.end;
@@ -121,10 +132,12 @@ class ChapterReader {
   void _open(String tag, Attributes attrs) {
     if (_skipDepth > 0) {
       _anchor(attrs);
-      if (_svg) {
-        if (tag == 'image' && _svgImage == null) {
+      if (_svg && _svgSkip == 0) {
+        if (_svgMetadata.contains(tag)) {
+          _svgSkip = _skipDepth;
+        } else if (tag == 'image' && _svgImage == null) {
           _svgImage = _image(attrs, const {});
-        } else if (tag != 'g' && tag != 'title' && tag != 'desc') {
+        } else if (tag != 'g') {
           _svg = false;
         }
       }
@@ -144,10 +157,9 @@ class ChapterReader {
       final hidden =
           _skip.contains(tag) ||
           attrs.containsKey('hidden') ||
-          attrs['aria-hidden'] == 'true' ||
           css['display'] == 'none' ||
           css['visibility'] == 'hidden';
-      if (hidden || tag == 'svg') {
+      if (hidden && !_isNote(tag, attrs) || tag == 'svg') {
         _anchor(attrs);
         _svg = !hidden;
         _skipDepth = 1;
@@ -180,6 +192,7 @@ class ChapterReader {
       case 'li':
         _marker = _lists.lastOrNull?.next(attrs) ?? '•';
       case 'tr':
+        _rows.add(_cells);
         _cells = 0;
       case 'hr':
         if (_cells < 0) _blocks.add(RuleBlock(_offset, _takeStyle()));
@@ -217,11 +230,13 @@ class ChapterReader {
         }
         _svg = false;
         _svgImage = null;
+      } else if (_skipDepth == _svgSkip) {
+        _svgSkip = 0;
       }
       return;
     }
     if (tag == 'rt') _text(']');
-    if (tag == 'tr') _cells = -1;
+    if (tag == 'tr') _cells = _rows.removeLast();
     if (_current.isBlock) {
       if (_cells < 0) {
         final empty = _paragraph.isEmpty;
