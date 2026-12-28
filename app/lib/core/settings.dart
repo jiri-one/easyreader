@@ -17,6 +17,7 @@ class Settings extends ChangeNotifier {
 
   final JsonFile _file;
   final Map<String, Object?> _values;
+  bool _unsaved = false;
 
   String? get appLanguage => _get('appLanguage', null);
   set appLanguage(String? value) => _set('appLanguage', value);
@@ -86,14 +87,16 @@ class Settings extends ChangeNotifier {
       _within(_get<num>(key, fallback).toDouble(), range);
 
   void _set(String key, Object? value) {
-    if (_values[key] == value) return;
+    final changed = _values[key] != value;
+    if (!changed && !_unsaved) return;
     _values[key] = value;
     try {
       _file.write(_values);
+      _unsaved = false;
     } on FileSystemException {
-      // The next change writes this one too.
+      _unsaved = true;
     }
-    notifyListeners();
+    if (changed) notifyListeners();
   }
 
   static double _within(double value, _Range range) {

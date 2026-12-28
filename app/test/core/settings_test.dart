@@ -40,20 +40,19 @@ void main() {
     expect(settings.wordSpacing, 0.7);
     expect(settings.margin, 1.5);
     expect(settings.justify, isFalse);
+    settings.italic = true;
+    expect((open().italic, open().lineHeight), (true, 2));
   });
 
-  test(
-    'a change that cannot be written applies and is saved with the next',
-    () {
-      final settings = open();
-      var changes = 0;
-      settings.addListener(() => changes++);
-      final obstacle = Directory('$path.new')..createSync();
-      settings.fontSize = 14;
-      expect((settings.fontSize, changes), (14, 1));
-      obstacle.deleteSync();
-      settings.italic = true;
-      expect(open().fontSize, 14);
-    },
-  );
+  test('a change that cannot be written applies and the next one saves it', () {
+    final settings = open();
+    var changes = 0;
+    settings.addListener(() => changes++);
+    final obstacle = Directory('$path.new')..createSync();
+    settings.fontSize = 14;
+    expect((settings.fontSize, changes), (14, 1));
+    obstacle.deleteSync();
+    settings.fontSize = 14;
+    expect((open().fontSize, changes), (14, 1));
+  });
 }
