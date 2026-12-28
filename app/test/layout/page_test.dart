@@ -200,6 +200,58 @@ void main() {
     ]);
   });
 
+  test('marks of notes stay out of words and selected text', () {
+    const link = LinkTarget(0, 'n');
+    const raised = InlineStyle(shift: TextShift.superscript);
+    final b = Blocks()
+      ..add(
+        'one1 m2 H2O',
+        runs: const [
+          TextRun(3, InlineStyle()),
+          TextRun(4, InlineStyle(shift: TextShift.superscript, link: link)),
+          TextRun(6, InlineStyle()),
+          TextRun(7, raised),
+          TextRun(9, InlineStyle()),
+          TextRun(10, InlineStyle(shift: TextShift.subscript)),
+          TextRun(11, InlineStyle()),
+        ],
+      );
+    final page = open(pages(b, width: 200));
+    TextRange? word(int offset) => page.wordAt(
+      page.boxes(range(offset, offset + 1)).single.center,
+      slop: 10,
+    );
+    expect([word(0), word(3)], [range(0, 3), range(0, 3)]);
+    expect([word(5), word(8)], [range(5, 6), range(8, 11)]);
+    expect(page.text(range(0, 11)), 'one m2 H2O');
+  });
+
+  test('a word joiner keeps a word together and out of the lookup', () {
+    final page = open(pages(Blocks()..add('co\u2060operate')));
+    final word = page.wordAt(const Offset(5, 5))!;
+    expect(word, range(0, 10));
+    expect(page.text(word), 'cooperate');
+  });
+
+  test('a picture on its own leads to its link', () {
+    const link = LinkTarget(0, 'n');
+    const image = InlineImage('image', width: 20, height: 10);
+    final page = open(
+      Paginator(
+        TestBook(
+          [
+            const Chapter(
+              blocks: [ImageBlock(0, BlockStyle(), image, link: link)],
+            ),
+          ],
+          dimensions: (20, 10),
+        ),
+        const PageStyle(family: 'Ahem', fontSize: 10, size: Size(100, 60)),
+      ),
+    );
+    expect(page.linkAt(const Offset(50, 5)), link);
+  });
+
   test(
     'small caps, superscript and subscript leave the line box unchanged',
     () {

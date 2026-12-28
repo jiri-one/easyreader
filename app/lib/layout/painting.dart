@@ -3,11 +3,36 @@ part of 'page.dart';
 const _black = Color(0xff000000);
 const _white = Color(0xffffffff);
 final _word = RegExp(
-  r"[\p{L}\p{M}\p{N}]+(?:['’‐‑-][\p{L}\p{M}\p{N}]+)*",
+  r"[\p{L}\p{M}\p{N}\u2060]+(?:['’‐‑-][\p{L}\p{M}\p{N}\u2060]+)*",
   unicode: true,
 );
-final _wordPart = RegExp(r"[\p{L}\p{M}\p{N}'’‐‑-]", unicode: true);
+final _wordPart = RegExp(r"[\p{L}\p{M}\p{N}\u2060'’‐‑-]", unicode: true);
+final _number = RegExp(r'^\p{N}+$', unicode: true);
+final _invisible = RegExp('[\u200b\u2060\ufffc]');
 final _rtl = RegExp(r'^[^\p{L}]*[\u0590-\u08ff]', unicode: true);
+
+// The mark of a note must not become a part of the word before it.
+String _withoutNotes(
+  TextBlock block,
+  int start,
+  int end, {
+  bool unlinked = false,
+}) {
+  var text = block.text.substring(start, end);
+  var from = 0;
+  for (final TextRun(end: to, :style) in block.runs) {
+    final i = max(from, start) - start;
+    final j = min(to, end) - start;
+    from = to;
+    final raised = style.shift == TextShift.superscript;
+    if (i >= j || style.link == null && !(unlinked && raised)) continue;
+    if (style.link != null && raised ||
+        _number.hasMatch(text.substring(i, j))) {
+      text = text.replaceRange(i, j, '\ufffc' * (j - i));
+    }
+  }
+  return text;
+}
 
 class _Picture {
   _Picture(this.path, this.rect);
@@ -66,8 +91,9 @@ class _Item {
   void layout(Paginator paginator, PageLayout page) {
     final row = line;
     if (row == null) {
-      if (block case ImageBlock(:final image)) {
+      if (block case ImageBlock(:final image, :final link)) {
         page._pictures.add(_Picture(image.path, rect!));
+        if (link != null) page._links.add((rect!, link));
       }
       return;
     }
@@ -233,7 +259,8 @@ class _Item {
       end++;
     }
     final result = <(Rect, TextRange)>[];
-    for (final match in _word.allMatches(text.substring(start, end))) {
+    final words = _withoutNotes(row.block, start, end, unlinked: true);
+    for (final match in _word.allMatches(words)) {
       final range = TextRange(
         start: block.start + start + match.start,
         end: block.start + start + match.end,
@@ -406,11 +433,11 @@ class PageLayout {
       if (b is TextBlock) {
         final start = max(0, range.start - b.start);
         final end = min(b.text.length, range.end - b.start);
-        if (start < end) out.write(b.text.substring(start, end));
+        if (start < end) out.write(_withoutNotes(b, start, end));
       }
       if (range.end >= b.end && i + 1 < blocks.length) out.writeln();
     }
-    return out.toString().replaceAll('\u200b', '').replaceAll('\ufffc', '');
+    return out.toString().replaceAll(_invisible, '');
   }
 
   String? languageAt(int offset) {
