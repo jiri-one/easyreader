@@ -1,0 +1,234 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:easyreader/epub/model.dart';
+import 'package:easyreader/epub/epub.dart';
+import 'package:easyreader/layout/page_style.dart';
+import 'package:easyreader/library/book_store.dart';
+import 'package:easyreader/reader/page_cache.dart';
+import 'package:easyreader/reader/reader_controller.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+Future<void> paint(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  testWidgets(
+    'a turn consumes a prepared page, persists after paint and crosses chapters',
+    (tester) async {
+      final r = TestReader();
+      final c = r.controller;
+      await c.layout(normal);
+      expect(r.pages.length, 1);
+      expect(c.pageCount, 10);
+      await paint(tester);
+      expect(r.builds, 1);
+      expect(r.pages.length, 2);
+      expect(c.pageNumber, 1);
+      expect(c.pageCount, 6);
+      expect(c.pageOf(const LinkTarget(1, 'anchor')), 5);
+      expect(r.store.last!.position, BookPosition.start);
+      await c.turn(-1);
+      expect(c.pageNumber, 1);
+      await c.turn(1);
+      expect(r.pages.length, 2);
+      expect(r.pages.first.disposed, true);
+      expect(c.page, r.pages.last);
+      expect(r.store.last!.position, BookPosition.start);
+      await paint(tester);
+      expect(r.store.last!.position, const BookPosition(0, 1000));
+      expect(r.store.last!.progress, closeTo(1 / 3, 1e-8));
+      await c.turn(1);
+      await paint(tester);
+      await c.turn(1);
+      expect(c.position, const BookPosition(1, 0));
+      await c.turn(-1);
+      expect(c.position, const BookPosition(0, 2000));
+      await c.end();
+      await c.turn(1);
+      await paint(tester);
+      expect(c.percent, 100);
+      expect(r.store.last!.progress, 1);
+      expect(c.position, const BookPosition(2, 0));
+    },
+  );
+
+  testWidgets(
+    'a link, font changes and page jumps preserve the original anchor',
+    (tester) async {
+      final r = TestReader();
+      final c = r.controller;
+      await c.layout(normal);
+      await paint(tester);
+      await c.jump(const LinkTarget(1, 'here'));
+      expect(c.page!.start, 1000);
+      expect(c.position, const BookPosition(1, 1400));
+      await c.layout(
+        PageStyle(family: normal.family, fontSize: 30, size: normal.size),
+      );
+      expect(c.page!.start, 1200);
+      expect(c.position, const BookPosition(1, 1400));
+      await c.layout(normal);
+      expect(c.page!.start, 1000);
+      await c.jumpToPage(3);
+      expect(c.position, const BookPosition(0, 2000));
+      await c.jumpToPercent(100);
+      expect(c.position, const BookPosition(2, 0));
+      await c.back();
+      expect(c.position, const BookPosition(0, 2000));
+      await c.back();
+      expect(c.position, const BookPosition(1, 1400));
+      await c.back();
+      expect(c.position, BookPosition.start);
+      expect(c.canGoBack, false);
+      await paint(tester);
+      expect(r.builds, 1);
+    },
+  );
+
+  testWidgets('a moved book restores its record and cached count by id', (
+    tester,
+  ) async {
+    final r = TestReader();
+    await r.controller.layout(normal);
+    await paint(tester);
+    await r.controller.jump(const LinkTarget(1, 'anchor'));
+    r.controller.dispose();
+    final moved = r.controller = r.create(path: 'new/book.epub');
+    await moved.layout(normal);
+    expect(moved.position, const BookPosition(1, 1400));
+    expect(moved.pageNumber, 5);
+    expect(moved.counted, true);
+    await paint(tester);
+    expect(r.builds, 1);
+    expect(r.store.byPath('book.epub'), isNull);
+    expect(r.store.byPath('new/book.epub')!.position, moved.position);
+    moved.dispose();
+    r.book.id = 'other';
+    final other = r.controller = r.create(path: 'new/book.epub');
+    await other.layout(normal);
+    expect(other.position, BookPosition.start);
+    await paint(tester);
+  });
+
+  testWidgets('an estimate stays still until the final count', (tester) async {
+    final r = TestReader()..counting = Completer<void>();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    expect(c.counted, false);
+    expect(c.pageCount, 10);
+    final index = c.index! as TestIndex;
+    index.extra = 100;
+    index.notifyListeners();
+    expect(c.pageCount, 10);
+    await c.end();
+    expect(c.percent, lessThan(100));
+    expect(c.pageOf(const LinkTarget(0)), isNull);
+    r.counting!.complete();
+    await paint(tester);
+    expect(c.counted, true);
+    expect(c.pageCount, 6);
+    expect(c.percent, 100);
+    expect(r.store.last!.progress, 1);
+  });
+
+  testWidgets('latest jump wins even when an older one finishes later', (
+    tester,
+  ) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    final slow = Completer<void>();
+    r.beforeLayout = (p) async {
+      if (p.chapter == 1) await slow.future;
+    };
+    final first = c.jump(const LinkTarget(1));
+    await c.end();
+    slow.complete();
+    await first;
+    expect(c.position, const BookPosition(2, 0));
+    await c.back();
+    expect(c.canGoBack, false);
+    await paint(tester);
+  });
+
+  testWidgets('disposal during open closes the late handle exactly once', (
+    tester,
+  ) async {
+    final r = TestReader();
+    final pending = Completer<Book>();
+    final c = r.controller = r.create(open: (_) => pending.future);
+    final opening = c.layout(normal);
+    c.dispose();
+    r.controller = r.create();
+    pending.complete(r.book);
+    await opening;
+    expect(r.book.closed, 1);
+    expect(r.pages, isEmpty);
+  });
+
+  for (final (error, failure) in [
+    (const EpubException('drm', drm: true), ReaderFailure.protected),
+    (const EpubException('broken'), ReaderFailure.broken),
+    (
+      const PathNotFoundException('book.epub', OSError()),
+      ReaderFailure.missing,
+    ),
+  ]) {
+    testWidgets('opening reports $failure without a progress record', (
+      tester,
+    ) async {
+      final r = TestReader();
+      final c = r.controller = r.create(open: (_) => throw error);
+      await c.layout(normal);
+      expect(c.failure, failure);
+      expect(c.page, isNull);
+      expect(r.store.last, isNull);
+    });
+  }
+
+  test(
+    'page cache keeps three styles per book and removes missing books',
+    () async {
+      final r = TestReader();
+      final cache = PageCache(r.directory.path);
+      final styles = [
+        for (int n = 0; n < 4; n++)
+          PageStyle(family: 'Písmo/${n + 1}', fontSize: 18, size: normal.size),
+      ];
+      for (final style in styles) {
+        cache.write('one', style, Uint8List.fromList([42]));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(cache.read('one', styles[0]), isNull);
+      for (final style in styles.skip(1)) {
+        expect(cache.read('one', style), [42]);
+      }
+      final file = File('${r.directory.path}/two.epub')..createSync();
+      r.store.save(
+        BookRecord(
+          id: 'two',
+          path: file.path,
+          position: BookPosition.start,
+          progress: .1,
+          opened: DateTime.now(),
+        ),
+      );
+      cache.write('two', normal, Uint8List.fromList([12]));
+      await cache.removeMissingBooks(r.store, 'one');
+      expect(cache.read('two', normal), [12]);
+      file.deleteSync();
+      await cache.removeMissingBooks(r.store, 'one');
+      expect(cache.read('two', normal), isNull);
+      expect(cache.read('one', styles.last), [42]);
+    },
+  );
+}
