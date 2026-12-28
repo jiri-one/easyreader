@@ -1,0 +1,556 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:easyreader/core/units.dart';
+import 'package:easyreader/l10n/app_localizations.dart';
+import 'package:easyreader/platform/host.dart';
+import 'package:easyreader/translate/easydict.dart';
+import 'package:easyreader/reader/reader_menu.dart';
+import 'package:easyreader/reader/reader_page.dart';
+import 'package:easyreader/reader/status_line.dart';
+import 'package:easyreader/translate/translation_panel.dart';
+import 'package:easyreader/ui/button.dart';
+import 'package:easyreader/ui/theme.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../translate/fake_dictionary.dart';
+import 'fakes.dart';
+
+const viewport = Size(674, 896);
+const ratio = 1.875;
+const right = Offset(600, 400);
+const left = Offset(80, 400);
+const strip = Offset(100, 50);
+const wait = Duration(milliseconds: 350);
+
+class TestHost extends Host {
+  int fullscreen = 0;
+  bool installed = false;
+  @override
+  Future<bool> easyDictInstalled() async => installed;
+  @override
+  Future<void> toggleFullScreen() async => fullscreen++;
+}
+
+class Screen {
+  Screen(this.reader);
+  final TestReader reader;
+  final dict = FakeDictionary();
+  final host = TestHost();
+  int books = 0;
+  int contents = 0;
+  int settings = 0;
+  int get number => reader.controller.pageNumber;
+  TestPage get page => reader.controller.page! as TestPage;
+  Offset point(int start, int end) {
+    final margin = millimetres(reader.settings.margin);
+    return page.boxes(TextRange(start: start, end: end)).first.center +
+        Offset(margin, margin);
+  }
+
+  Future<void> show(
+    WidgetTester tester, {
+    bool hint = false,
+    String locale = 'en',
+  }) async {
+    tester.view.devicePixelRatio = ratio;
+    tester.view.physicalSize = viewport * ratio;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    reader.settings.hintShown = !hint;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: einkTheme(),
+        locale: Locale(locale),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ReaderPage(
+          controller: reader.controller,
+          easyDict: dict,
+          host: host,
+          onBooks: () => books++,
+          onContents: (controller) async {
+            contents++;
+          },
+          onSettings: () async {
+            settings++;
+            reader.settings.fontSize += 2;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  testWidgets(
+    'a tap on either half acts on release, a swipe on recognition only once',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      final tap = await tester.startGesture(right);
+      expect(s.number, 1);
+      await tap.up();
+      expect(s.number, 2);
+      await tester.tapAt(left);
+      expect(s.number, 1);
+      final swipe = await tester.startGesture(right);
+      await swipe.moveBy(const Offset(-35, 3));
+      expect(s.number, 2);
+      await swipe.moveBy(const Offset(-200, 4));
+      await swipe.up();
+      expect(s.number, 2);
+      await tester.dragFrom(left, const Offset(250, 0));
+      expect(s.number, 1);
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: right, scrollDelta: Offset(0, 20)),
+      );
+      expect(s.number, 2);
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(position: right, scrollDelta: Offset(0, -20)),
+      );
+      expect(s.number, 1);
+    },
+  );
+
+  testWidgets(
+    'top strip and down gesture open the menu, outside tap closes without turning',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      expect(find.byType(ReaderMenu), findsNothing);
+      await tester.tapAt(strip);
+      await tester.pump();
+      expect(find.text(s.reader.book.title), findsOneWidget);
+      expect(find.text('Books'), findsOneWidget);
+      await tester.tapAt(right);
+      await tester.pump();
+      expect(s.number, 1);
+      expect(find.byType(ReaderMenu), findsNothing);
+      await tester.dragFrom(left, const Offset(0, 50));
+      await tester.pump();
+      await tester.tap(find.text('Font'));
+      await tester.pumpAndSettle();
+      expect(s.settings, 1);
+      expect(s.page.paginator.style.fontSize, points(14));
+      await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pump();
+      expect(s.number, 2);
+      expect(find.byType(ReaderMenu), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(s.books, 1);
+    },
+  );
+
+  testWidgets(
+    'a held word is inverted and looked up at 350 ms, only release shows the panel',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      final g = await tester.startGesture(s.point(0, 9));
+      await tester.pump(const Duration(milliseconds: 349));
+      expect(s.dict.lookups, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(s.dict.lookups, [('whispered', 'cs')]);
+      expect(s.page.selection, const TextRange(start: 0, end: 9));
+      expect(find.byType(TranslationPanel), findsNothing);
+      await g.up();
+      await tester.pumpAndSettle();
+      final panel = find.byType(TranslationPanel);
+      expect(panel, findsOneWidget);
+      expect(tester.getBottomLeft(panel).dy, closeTo(896, .1));
+      await tester.tapAt(right);
+      await tester.pump();
+      expect(panel, findsNothing);
+      expect(s.page.selection, TextRange.empty);
+      expect(s.number, 1);
+    },
+  );
+
+  testWidgets(
+    'dragging across lines selects whole words and waits for release',
+    (tester) async {
+      final s = Screen(TestReader(language: null, bookLanguage: 'cs-cz'));
+      await s.show(tester);
+      final g = await tester.startGesture(s.point(0, 9));
+      await tester.pump(wait);
+      await g.moveTo(s.point(19, 24));
+      await tester.pump();
+      expect(s.page.selection, const TextRange(start: 0, end: 25));
+      expect(s.dict.translations, isEmpty);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(s.dict.lookups, [('whispered', 'cs')]);
+      expect(s.dict.translations, [
+        ('whispered to me.', 'cs'),
+        ('A second', 'cs'),
+      ]);
+      expect(
+        find.textContaining('Machine translation', findRichText: true),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'a second finger cancels taps, swipes and a selection already started',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      final first = await tester.startGesture(right);
+      final second = await tester.startGesture(left);
+      await first.moveBy(const Offset(-200, 0));
+      await second.up();
+      await first.up();
+      expect(s.number, 1);
+      final hold = await tester.startGesture(s.point(0, 9));
+      await tester.pump(wait);
+      final cancel = await tester.startGesture(left);
+      await hold.up();
+      await cancel.up();
+      await tester.pump();
+      expect(find.byType(TranslationPanel), findsNothing);
+      expect(s.page.selection, TextRange.empty);
+      expect(s.number, 1);
+    },
+  );
+
+  testWidgets(
+    'long lower-half results page above the word and keys leave the book in place',
+    (tester) async {
+      final text = '${'line\n' * 16}whispered to me.';
+      final s = Screen(
+        TestReader(text: text, language: null, bookLanguage: null),
+      );
+      s.dict.answer = const Lookup(text: 'word', from: 'en', to: 'cs');
+      s.dict.onTranslate = (text) async => 'dlouhý překlad ' * 200;
+      await s.show(tester);
+      final p = text.indexOf('whispered');
+      await tester.longPressAt(s.point(p, p + 9));
+      await tester.pumpAndSettle();
+      expect(s.dict.lookups, [('whispered', 'en')]);
+      expect(tester.getTopLeft(find.byType(TranslationPanel)).dy, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pump();
+      expect(find.textContaining(RegExp('^2/')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeUp);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(TranslationPanel),
+          matching: find.textContaining(RegExp('^1/')),
+        ),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byType(TranslationPanel), findsNothing);
+      expect(s.number, 1);
+      expect(s.books, 0);
+    },
+  );
+
+  testWidgets(
+    'a page key dismisses a single result and repeats cannot turn the book',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      await tester.longPressAt(s.point(0, 9));
+      await tester.pumpAndSettle();
+      const key = LogicalKeyboardKey.audioVolumeDown;
+      await tester.sendKeyDownEvent(key);
+      await tester.pump();
+      expect(find.byType(TranslationPanel), findsNothing);
+      expect(s.page.selection, TextRange.empty);
+      await tester.sendKeyRepeatEvent(key);
+      await tester.sendKeyUpEvent(key);
+      expect(s.number, 1);
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(s.number, 2);
+    },
+  );
+
+  testWidgets('an outside swipe or wheel at either end closes only the panel', (
+    tester,
+  ) async {
+    final s = Screen(TestReader());
+    s.dict.answer = const Lookup(text: 'word', from: 'en', to: 'cs');
+    s.dict.onTranslate = (_) async => 'dlouhý překlad ' * 200;
+    await s.show(tester);
+    await tester.longPressAt(s.point(0, 9));
+    await tester.pumpAndSettle();
+    final panel = find.byType(TranslationPanel);
+    await tester.drag(panel, const Offset(120, 0));
+    await tester.pump();
+    expect(panel, findsOneWidget);
+    await tester.dragFrom(left, const Offset(120, 0));
+    await tester.pump();
+    expect(panel, findsNothing);
+    expect(s.number, 1);
+    await tester.longPressAt(s.point(0, 9));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    expect(panel, findsOneWidget);
+    await tester.sendEventToBinding(
+      const PointerScrollEvent(position: right, scrollDelta: Offset(0, 20)),
+    );
+    await tester.pump();
+    expect(panel, findsNothing);
+    expect(s.number, 1);
+  });
+
+  testWidgets(
+    'held keys advance once per frame and release discards a pending repeat',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      const key = LogicalKeyboardKey.pageDown;
+      await tester.sendKeyDownEvent(key);
+      expect(s.number, 2);
+      for (int i = 0; i < 8; i++) {
+        await tester.sendKeyRepeatEvent(key);
+      }
+      expect(s.number, 2);
+      await tester.pump();
+      expect(s.number, 3);
+      await tester.sendKeyRepeatEvent(key);
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle();
+      expect(s.number, 3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(s.number, 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(s.number, 3);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(s.number, 2);
+    },
+  );
+
+  testWidgets(
+    'link, Android back, escape and contents shortcuts respect the navigation order',
+    (tester) async {
+      final s = Screen(TestReader()..link = true);
+      await s.show(tester);
+      await tester.tapAt(right);
+      await tester.pumpAndSettle();
+      expect(s.number, 5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pumpAndSettle();
+      expect(s.contents, 1);
+      await tester.tapAt(strip);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReaderMenu), findsNothing);
+      expect(s.number, 5);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.number, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      expect(s.books, 1);
+    },
+  );
+
+  testWidgets('the clock and the final page count do not repaint book text', (
+    tester,
+  ) async {
+    final r = TestReader()..counting = Completer<void>();
+    final s = Screen(r);
+    tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+    addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
+    await s.show(tester);
+    expect(find.text('~1/10'), findsOneWidget);
+    expect(find.text('~10%'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsOneWidget);
+    final rendered = s.page.paints;
+    r.counting!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('1/6'), findsOneWidget);
+    expect(find.text('16%'), findsOneWidget);
+    expect(s.page.paints, rendered);
+    await tester.pump(const Duration(minutes: 1));
+    expect(s.page.paints, rendered);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(minutes: 2));
+    expect(tester.binding.hasScheduledFrame, false);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.alwaysUse24HourFormatTestValue = false;
+    tester.binding.handleMetricsChanged();
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsOneWidget);
+    expect(find.textContaining(RegExp('[AP]M')), findsNothing);
+    r.settings
+      ..showClock = false
+      ..showPages = false
+      ..showPercent = false
+      ..margin = 0;
+    await tester.pumpAndSettle();
+    expect(find.byType(StatusLine), findsNothing);
+    expect(s.page.paginator.style.size, viewport);
+  });
+
+  testWidgets(
+    'a new hold cancels the previous panel before its next paragraph',
+    (tester) async {
+      final s = Screen(TestReader());
+      final pending = Completer<String>();
+      s.dict.onTranslate = (_) => pending.future;
+      await s.show(tester);
+      final g = await tester.startGesture(s.point(0, 9));
+      await tester.pump(wait);
+      await g.moveTo(s.point(19, 24));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(s.dict.translations.length, 1);
+      await tester.longPressAt(s.point(10, 12));
+      await tester.pumpAndSettle();
+      expect(s.dict.cancelled, 1);
+      expect(s.dict.lookups.last, ('to', 'cs'));
+      pending.complete('late');
+      await tester.pumpAndSettle();
+      expect(s.dict.translations.length, 1);
+      expect(find.textContaining('late', findRichText: true), findsNothing);
+    },
+  );
+
+  testWidgets('an installed old dictionary needs an update', (tester) async {
+    final s = Screen(TestReader());
+    s.host.installed = true;
+    s.dict.failure = EasyDictFailure.notInstalled;
+    await s.show(tester);
+    await tester.longPressAt(s.point(0, 9));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Update it', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'a long title leaves the three menu targets intact at 130% scale',
+    (tester) async {
+      final s = Screen(TestReader());
+      s.reader.book.title = 'The very long title of this book ' * 10;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await s.show(tester);
+      await tester.tapAt(strip);
+      await tester.pumpAndSettle();
+      final title = tester.widget<Text>(find.text(s.reader.book.title));
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      for (final label in ['Books', 'Contents', 'Font']) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.byType(EinkButton),
+        );
+        final rect = tester.getRect(button);
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(rect.width, greaterThanOrEqualTo(48));
+        expect(
+          rect.right,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.text(s.reader.book.title)).dx,
+          ),
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'Android enters immersive mode and restores system bars when leaving',
+    (tester) async {
+      final calls = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode')
+          calls.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final s = Screen(TestReader());
+      await s.show(tester);
+      expect(calls.last, 'SystemUiMode.immersiveSticky');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pumpAndSettle();
+      expect(
+        calls,
+        containsAllInOrder([
+          'SystemUiMode.immersiveSticky',
+          'SystemUiMode.edgeToEdge',
+          'SystemUiMode.immersiveSticky',
+        ]),
+      );
+      await tester.pumpWidget(const SizedBox());
+      expect(calls.last, 'SystemUiMode.edgeToEdge');
+    },
+  );
+
+  testWidgets('first book shows the one-time hint', (tester) async {
+    final s = Screen(TestReader());
+    await s.show(tester, hint: true, locale: 'cs');
+    expect(find.byType(ReaderHint), findsOneWidget);
+    expect(s.reader.settings.hintShown, true);
+    await tester.tap(find.text('Zavřít'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderHint), findsNothing);
+    expect(s.number, 1);
+  });
+
+  testWidgets('a missing book offers a way back to the browser', (
+    tester,
+  ) async {
+    final r = TestReader();
+    r.controller = r.create(
+      open: (_) => throw const PathNotFoundException('test', OSError()),
+    );
+    final s = Screen(r);
+    await s.show(tester);
+    expect(find.textContaining('no longer here'), findsOneWidget);
+    await tester.tap(find.text('Books'));
+    expect(s.books, 1);
+  });
+
+  testWidgets(
+    'Linux shortcuts change layout, go to the ends and toggle fullscreen',
+    (tester) async {
+      final s = Screen(TestReader());
+      await s.show(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+      expect(s.host.fullscreen, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(s.number, 6);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(s.number, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+      await tester.pumpAndSettle();
+      expect(s.page.paginator.style.fontSize, points(12.5));
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.pumpAndSettle();
+      expect(s.page.paginator.style.fontSize, points(12));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+}
