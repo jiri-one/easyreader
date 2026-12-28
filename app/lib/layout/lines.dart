@@ -107,9 +107,9 @@ class _Flow {
     final align =
         block.style.align ??
         (style.justify ? BlockAlign.justify : BlockAlign.start);
-    shrink = align == BlockAlign.justify && !block.style.preformatted
+    _shrink = align == BlockAlign.justify && !block.style.preformatted
         ? widths.space / 8
-        : 0;
+        : null;
     final marker = block.style.marker;
     final reserve = marker == null
         ? 0.0
@@ -131,7 +131,7 @@ class _Flow {
   late final bool keepShort;
   late double left;
   late double right;
-  late final double shrink;
+  late final double? _shrink;
 
   bool _keep(int i, int start) {
     final text = block.text;
@@ -149,9 +149,10 @@ class _Flow {
     final n = text.length;
     final em = style.fontSize;
     final indent = start == 0 ? block.style.indent * em : 0.0;
-    final x = (left + indent).clamp(0.0, max(0.0, right - em)).toDouble();
+    final x = clampDouble(left + indent, 0, max(0, right - em));
     var limit = right - x;
-    var height = em * style.lineHeight;
+    final normalHeight = em * style.lineHeight;
+    var height = normalHeight;
     final result = _Line(block, start, x, limit, height);
     var used = 0.0;
     var gaps = 0;
@@ -203,7 +204,9 @@ class _Flow {
       if (i == word) beforeWord = used;
 
       var end = i + 1;
-      var h = max(height, em * style.lineHeight * span.style.scale);
+      var h = i == span.start
+          ? max(height, normalHeight * span.style.scale)
+          : height;
       double w;
       if (c == 0xfffc) {
         final image = block.images[i];
@@ -257,9 +260,11 @@ class _Flow {
       if (space) {
         if (block.style.preformatted) result.stop(i, i, used, 0, height);
         word = i;
-        if (c == 32 && (last == start || text.codeUnitAt(last - 1) != 32)) {
+        if (c == 32 &&
+            _shrink != null &&
+            (last == start || text.codeUnitAt(last - 1) != 32)) {
           gaps++;
-          limit += shrink;
+          limit += _shrink;
         }
       }
     }

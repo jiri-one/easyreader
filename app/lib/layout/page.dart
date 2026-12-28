@@ -90,27 +90,26 @@ class Paginator {
       start.offset,
       content,
       book.language,
-      style,
+      style.size,
     );
-    final pass = _Pass(this, content, starts, start.offset, page);
+    _layout(starts, content, start.offset, page);
+    return page;
+  }
+
+  void _layout(_Starts starts, Chapter content, int start, [PageLayout? page]) {
+    final pass = _Pass(this, content, starts, start, page);
     while (!pass.done) {
       pass.step();
     }
-    starts.record(start.offset, pass.offset, content.length);
-    page._finish(this, pass.offset);
-    return page;
+    starts.record(start, pass.offset, content.length);
+    page?._finish(this, pass.offset);
   }
 
   BookPosition pageStart(BookPosition position) {
     final chapter = position.chapter;
     final starts = _chapters[chapter];
     while (starts.needs(position.offset)) {
-      final content = _chapter(chapter);
-      final pass = _Pass(this, content, starts, starts.last);
-      while (!pass.done) {
-        pass.step();
-      }
-      starts.record(starts.last, pass.offset, content.length);
+      _layout(starts, _chapter(chapter), starts.last);
     }
     return BookPosition(chapter, starts.at(position.offset));
   }

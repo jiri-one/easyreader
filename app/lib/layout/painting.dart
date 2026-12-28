@@ -18,10 +18,11 @@ class _Picture {
   bool disposed = false;
 
   Future<void> decode(Book book) async {
+    if (rect.isEmpty) return;
     Codec? codec;
     try {
       final bytes = book.resource(path);
-      if (bytes == null || rect.isEmpty) return;
+      if (bytes == null) return;
       final scale = PlatformDispatcher.instance.views.first.devicePixelRatio;
       codec = await instantiateImageCodec(
         bytes,
@@ -59,28 +60,23 @@ class _Item {
   Paragraph? _paragraph;
   late Offset _origin;
   int _prefix = 0;
-  final _shifts = <(Rect, double)>[];
-  final _links = <(Rect, LinkTarget)>[];
+  List<(Rect, double)>? _shifts;
   late final _words = _wordBoxes();
 
-  void layout(PageStyle style, Paginator paginator, List<_Picture> pictures) {
+  void layout(Paginator paginator, PageLayout page) {
     final row = line;
     if (row == null) {
       if (block case ImageBlock(:final image)) {
-        pictures.add(_Picture(image.path, rect!));
+        page._pictures.add(_Picture(image.path, rect!));
       }
       return;
     }
+    final style = paginator.style;
     final b = row.block;
     final text = b.text.substring(row.start, row.end);
     final rtl = _rtl.hasMatch(text);
-    final alignment =
-        b.style.align ??
-        (style.justify ? BlockAlign.justify : BlockAlign.start);
     var spacing = 0.0;
-    if (row.gaps > 0 &&
-        alignment == BlockAlign.justify &&
-        !b.style.preformatted) {
+    if (row.gaps > 0) {
       final extra = (row.available - row.width) / row.gaps;
       if (extra - 0.001 <=
           max(style.fontSize * 0.2, style.fontSize - paginator._widths.space)) {
@@ -98,12 +94,12 @@ class _Item {
         ..pop();
     }
 
-    final images = <InlineImage>[];
-    final styled = <_Span>[];
+    List<InlineImage>? images;
+    List<_Span>? styled;
     for (var i = row.start; i < row.end;) {
       final span = _Span(b, i, row.end);
       if (span.style.link != null || span.style.shift != TextShift.none) {
-        styled.add(span);
+        (styled ??= []).add(span);
       }
       final font = face(style, span.style, small: span.small);
       builder.pushStyle(ink(font, spacing: spacing, style: span.style));
@@ -119,7 +115,7 @@ class _Item {
             size.height,
             PlaceholderAlignment.middle,
           );
-          images.add(image);
+          (images ??= []).add(image);
           at = j + 1;
         }
       }
@@ -141,7 +137,7 @@ class _Item {
         ? 0.0
         : p.getBoxesForRange(0, _prefix).first.toRect().width;
     final free = row.available - p.longestLine + prefixWidth;
-    final dx = switch (alignment) {
+    final dx = switch (b.style.align) {
       BlockAlign.center => free / 2,
       BlockAlign.end => rtl ? 0.0 : free,
       _ => rtl ? free : 0.0,
@@ -150,23 +146,24 @@ class _Item {
       row.left - prefixWidth + dx,
       top + (row.height - p.height) / 2,
     );
-    if (images.isNotEmpty) {
+    if (images != null) {
       final boxes = p.getBoxesForPlaceholders();
       for (var i = 0; i < boxes.length; i++) {
-        pictures.add(
+        page._pictures.add(
           _Picture(images[i].path, boxes[i].toRect().shift(_origin)),
         );
       }
     }
+    if (styled == null) return;
     for (final span in styled) {
       final box = bounds(
         TextRange(start: block.start + span.start, end: block.start + span.end),
       );
       if (box == null) continue;
-      if (span.style.link case final link?) _links.add((box, link));
+      if (span.style.link case final link?) page._links.add((box, link));
       if (span.style.shift != TextShift.none) {
         final dy = span.style.shift == TextShift.superscript ? -0.37 : 0.17;
-        _shifts.add((box, style.fontSize * span.style.scale * dy));
+        (_shifts ??= []).add((box, style.fontSize * span.style.scale * dy));
       }
     }
   }
@@ -232,18 +229,19 @@ class _Item {
       if (block is RuleBlock) canvas.drawRect(rect!, Paint()..color = _black);
       return;
     }
-    if (_shifts.isEmpty) {
+    final shifts = _shifts;
+    if (shifts == null) {
       canvas.drawParagraph(p, _origin);
       return;
     }
     // Flutter has no baseline shift for a span within one paragraph.
     canvas.save();
-    for (final (box, _) in _shifts) {
+    for (final (box, _) in shifts) {
       canvas.clipRect(box, clipOp: ClipOp.difference, doAntiAlias: false);
     }
     canvas.drawParagraph(p, _origin);
     canvas.restore();
-    for (final (box, dy) in _shifts) {
+    for (final (box, dy) in shifts) {
       canvas.save();
       canvas.clipRect(box, doAntiAlias: false);
       canvas.drawParagraph(p, _origin.translate(0, dy));
@@ -258,22 +256,23 @@ class PageLayout {
     this.start,
     this._content,
     this._language,
-    this._style,
+    this._size,
   );
   final int chapter;
   final int start;
   late final int end;
   final Chapter _content;
   final String? _language;
-  final PageStyle _style;
+  final Size _size;
   final _items = <_Item>[];
   final _pictures = <_Picture>[];
+  final _links = <(Rect, LinkTarget)>[];
   late final Future<void>? images;
 
   void _finish(Paginator paginator, int end) {
     this.end = end;
     for (final item in _items) {
-      item.layout(_style, paginator, _pictures);
+      item.layout(paginator, this);
     }
     images = _pictures.isEmpty
         ? null
@@ -287,7 +286,7 @@ class PageLayout {
     Offset origin = Offset.zero,
   }) {
     canvas.save();
-    canvas.clipRect(Offset.zero & _style.size);
+    canvas.clipRect(Offset.zero & _size);
     canvas.drawColor(_white, BlendMode.src);
     for (final item in _items) {
       item.paint(canvas);
@@ -357,21 +356,19 @@ class PageLayout {
   LinkTarget? linkAt(Offset point, {double slop = 0}) {
     LinkTarget? best;
     var distance = slop * slop;
-    for (final item in _items) {
-      for (final (rect, target) in item._links) {
-        final delta = _distance(rect, point);
-        if (delta <= distance) {
-          distance = delta;
-          best = target;
-        }
+    for (final (rect, target) in _links) {
+      final delta = _distance(rect, point);
+      if (delta <= distance) {
+        distance = delta;
+        best = target;
       }
     }
     return best;
   }
 
   double _distance(Rect box, Offset p) {
-    final dx = p.dx - p.dx.clamp(box.left, box.right);
-    final dy = p.dy - p.dy.clamp(box.top, box.bottom);
+    final dx = p.dx - clampDouble(p.dx, box.left, box.right);
+    final dy = p.dy - clampDouble(p.dy, box.top, box.bottom);
     return dx * dx + dy * dy;
   }
 
@@ -415,5 +412,6 @@ class PageLayout {
     }
     _items.clear();
     _pictures.clear();
+    _links.clear();
   }
 }

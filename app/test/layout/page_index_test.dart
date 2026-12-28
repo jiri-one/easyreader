@@ -148,11 +148,12 @@ void main() {
     () async {
       final book = TestBook([
         for (final n in [12, 80, 40]) (Blocks()..add('word ' * n)).chapter,
+        const Chapter(blocks: []),
       ]);
       final p = Paginator(book, style);
       final index = PageIndex(p);
       expect(index.complete, isFalse);
-      expect(index.count, greaterThan(3));
+      expect(index.count, greaterThan(book.chapterCount));
       expect(
         index.numberOf(const BookPosition(2, 0)),
         greaterThan(index.numberOf(const BookPosition(1, 0)) + 1),
@@ -166,6 +167,7 @@ void main() {
       expect(index.complete, isTrue);
       expect(index.startOf(0), isNull);
       expect(index.startOf(index.count + 1), isNull);
+      expect(index.startOf(index.count), const BookPosition(3, 0));
       expect(index.numberOf(index.startOf(index.count)!), index.count);
       index.dispose();
       p.dispose();
