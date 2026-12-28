@@ -43,13 +43,15 @@ class ReaderSelection {
   Translation _start() {
     String? supported(String? language) {
       final code = language?.toLowerCase().split(RegExp('[-_]')).first;
-      return code == 'cs' || code == 'en' ? code : null;
+      return switch (code) {
+        'cs' || 'ces' || 'cze' => 'cs',
+        'en' || 'eng' => 'en',
+        _ => null,
+      };
     }
 
     final from =
-        supported(page.languageAt(range.start)) ??
-        supported(bookLanguage) ??
-        'en';
+        supported(page.languageAt(range.start)) ?? supported(bookLanguage);
     return Translation(
       client,
       page.text(range).trim(),

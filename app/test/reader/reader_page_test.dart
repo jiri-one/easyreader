@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/book.dart' show Blocks;
 import '../translate/fake_dictionary.dart';
 import '../ui/test_app.dart';
 import 'fakes.dart';
@@ -220,6 +221,27 @@ void main() {
       );
     },
   );
+
+  for (final (language, book, from) in [
+    (null, null, null),
+    ('ces', 'en', 'cs'),
+    (null, 'CZE_CZ', 'cs'),
+    ('eng-US', 'cs', 'en'),
+  ]) {
+    testWidgets('a selection in $language with book language $book', (
+      tester,
+    ) async {
+      final s = Screen(TestReader(language: language, bookLanguage: book));
+      await s.show(tester);
+      final g = await tester.startGesture(s.point(0, 9));
+      await tester.pump(wait);
+      await g.moveTo(s.point(10, 12));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(s.dict.lookups, [('whispered', from ?? 'en')]);
+      expect(s.dict.translations, [('whispered to', from)]);
+    });
+  }
 
   testWidgets(
     'long selections stay visible above or below a paged translation',
@@ -444,11 +466,26 @@ void main() {
   testWidgets(
     'link, Android back, escape and contents shortcuts respect the navigation order',
     (tester) async {
-      final s = Screen(TestReader()..link = true);
+      final s = Screen(TestReader());
+      s.reader.book.chapters[0] =
+          (Blocks()..add(
+                'Note',
+                runs: const [
+                  TextRun(4, InlineStyle(link: LinkTarget(1, 'anchor'))),
+                ],
+              ))
+              .chapter;
       await s.show(tester);
+      final box = s.page.boxes(const TextRange(start: 0, end: 4)).first;
+      final link = s.point(0, 4);
+      await tester.tapAt(link - Offset(box.width / 2 + 2, 0));
+      await tester.pump();
+      expect(find.byType(ReaderMenu), findsOneWidget);
       await tester.tapAt(right);
+      await tester.pump();
+      await tester.tapAt(link);
       await tester.pumpAndSettle();
-      expect(s.number, 5);
+      expect(s.number, 3);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
       await tester.pumpAndSettle();
       expect(s.contents, 1);
@@ -457,7 +494,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(ReaderMenu), findsNothing);
-      expect(s.number, 5);
+      expect(s.number, 3);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(s.number, 1);

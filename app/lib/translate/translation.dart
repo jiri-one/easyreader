@@ -10,7 +10,7 @@ class Translation extends ChangeNotifier {
     this.client,
     this.source, {
     required this.single,
-    required String from,
+    String? from,
     this.host = const Host(),
   }) {
     unawaited(_translate(from));
@@ -28,9 +28,10 @@ class Translation extends ChangeNotifier {
   bool machine = false;
   bool _closed = false;
 
-  Future<void> _translate(String from) async {
+  Future<void> _translate(String? from) async {
     try {
       if (single) {
+        from ??= 'en';
         final answer = await client.lookup(source, from: from);
         if (_closed) return;
         if (answer.groups.any((g) => g.entries.isNotEmpty)) {

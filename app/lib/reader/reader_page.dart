@@ -304,12 +304,15 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _tap(Offset point) {
     if (_selection != null || _menu) {
       _dismiss();
-    } else if (point.dy < _size.height / 10) {
-      _showMenu();
-    } else if (_reader.page?.linkAt(_local(point), slop: 6)
-        case final target?) {
+      return;
+    }
+    final top = point.dy < _size.height / 10;
+    final target = _reader.page?.linkAt(_local(point), slop: top ? 0 : 6);
+    if (target != null) {
       _keys.stop();
       unawaited(_reader.jump(target));
+    } else if (top) {
+      _showMenu();
     } else {
       unawaited(_turn(point.dx < _size.width / 2 ? -1 : 1));
     }

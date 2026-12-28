@@ -46,7 +46,6 @@ class TestReader {
   Completer<void>? counting;
   Future<void> Function(BookPosition)? beforeLayout;
   int builds = 0;
-  bool link = false;
 
   ReaderController create({
     String path = 'book.epub',
@@ -158,7 +157,7 @@ class TestPage extends Fake implements PageLayout {
       layout.wordAt(point, slop: slop);
   @override
   LinkTarget? linkAt(Offset point, {double slop = 0}) =>
-      paginator.reader.link ? const LinkTarget(1, 'anchor') : null;
+      layout.linkAt(point, slop: slop);
   @override
   String text(TextRange range) => layout.text(range);
   @override
