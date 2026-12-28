@@ -57,6 +57,29 @@ void main() {
     ),
   );
 
+  void record(String id, String path, double progress, {int day = 1}) {
+    store.save(
+      BookRecord(
+        id: id,
+        path: path,
+        position: BookPosition.start,
+        progress: progress,
+        opened: DateTime(2026, 1, day),
+      ),
+    );
+  }
+
+  test('a reused path follows the latest book across moves and restarts', () {
+    record('first', 'book.epub', 0.1);
+    record('second', 'book.epub', 0.2, day: 2);
+    record('first', 'book.epub', 0.3, day: 3);
+    store = BookStore(JsonFile('${root.path}/progress.json'));
+    expect(store.byPath('book.epub')?.progress, 0.3);
+    record('second', 'moved.epub', 0.4, day: 4);
+    expect(store.byPath('book.epub')?.id, 'first');
+    expect(store.last?.path, 'moved.epub');
+  });
+
   test('orders folders, Czech digraphs, diacritics and numbers without reading EPUBs', () async {
     for (final name in [
       'Cín',
@@ -105,15 +128,7 @@ void main() {
         File('${folder.path}/Title $i.epub').createSync();
       }
       for (final (id, progress) in const [(1, 0.42), (2, 1.0)]) {
-        store.save(
-          BookRecord(
-            id: '$id',
-            path: '${folder.path}/Title $id.epub',
-            position: BookPosition.start,
-            progress: progress,
-            opened: DateTime(2026),
-          ),
-        );
+        record('$id', '${folder.path}/Title $id.epub', progress);
       }
       await tester.pumpWidget(browser());
       await _loaded(tester);
@@ -144,15 +159,7 @@ void main() {
       Directory('${root.path}/Shelf $i').createSync();
     }
     final last = File('${root.path}/Čítanka.epub')..createSync();
-    store.save(
-      BookRecord(
-        id: 'last',
-        path: last.path,
-        position: BookPosition.start,
-        progress: 0.72,
-        opened: DateTime(2026),
-      ),
-    );
+    record('last', last.path, 0.72);
     await tester.pumpWidget(browser());
     await _loaded(tester);
     expect(find.text('72%'), findsOneWidget);
@@ -174,15 +181,7 @@ void main() {
       Directory('${root.path}/Shelf $i').createSync();
     }
     final last = File('${root.path}/Shelf 26/Last.epub')..createSync();
-    store.save(
-      BookRecord(
-        id: 'last',
-        path: last.path,
-        position: BookPosition.start,
-        progress: 0.6,
-        opened: DateTime(2026),
-      ),
-    );
+    record('last', last.path, 0.6);
     await tester.pumpWidget(browser());
     await _loaded(tester);
     expect(find.text('Last'), findsOneWidget);

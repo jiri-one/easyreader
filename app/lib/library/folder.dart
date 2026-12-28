@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
-class FolderEntry {
+class FolderEntry implements Comparable<FolderEntry> {
   FolderEntry(this.path, this.name, this.folder) : _order = _sortKey(name);
 
   final String path;
@@ -9,6 +9,7 @@ class FolderEntry {
   final bool folder;
   final String _order;
 
+  @override
   int compareTo(FolderEntry other) {
     if (folder != other.folder) return folder ? -1 : 1;
     final primary = _order.compareTo(other._order);
@@ -18,7 +19,7 @@ class FolderEntry {
   }
 }
 
-// Czech sorts ch after h. Length marks only break ties.
+// Czech sorts ch after h and uses vowel length only to break ties.
 String _sortKey(String name) {
   const special = {
     'á': 'a',
@@ -67,5 +68,5 @@ Future<List<FolderEntry>> listFolder(
       );
     }
   }
-  return entries..sort((a, b) => a.compareTo(b));
+  return entries..sort();
 });

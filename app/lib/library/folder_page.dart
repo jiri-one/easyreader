@@ -19,14 +19,14 @@ class FolderPage extends StatefulWidget {
     required BookStore this.store,
     required Future<void> Function(String) this.onOpenBook,
     required VoidCallback this.onSettings,
-    this.host = const Host(),
+    required this.host,
   });
 
   const FolderPage.choose({
     super.key,
     required this.initialFolder,
     required this.root,
-    this.host = const Host(),
+    required this.host,
   }) : store = null,
        onOpenBook = null,
        onSettings = null;
@@ -99,10 +99,10 @@ class _FolderPageState extends State<FolderPage> {
       } else {
         problem = _Problem.permission;
       }
-    } on FileSystemException catch (e) {
-      problem = e.osError?.errorCode == 2
-          ? _Problem.missing
-          : _Problem.unreadable;
+    } on PathNotFoundException {
+      problem = _Problem.missing;
+    } on FileSystemException {
+      problem = _Problem.unreadable;
     } on PlatformException {
       problem = _Problem.permission;
     }
@@ -238,10 +238,13 @@ class _FolderPageState extends State<FolderPage> {
     if (items.isEmpty) {
       return Center(child: Text(_choosing ? s.noSubfolders : s.emptyFolder));
     }
+    final anchor = _anchor[_path];
     return PagedList(
       key: ValueKey(_path),
       itemCount: items.length,
-      initialIndex: items.indexWhere((item) => item.path == _anchor[_path]),
+      initialIndex: anchor == null
+          ? 0
+          : items.indexWhere((item) => item.path == anchor),
       rowHeight: MediaQuery.textScalerOf(context).scale(37).clamp(50, 100),
       onOpen: (index) => _open(items[index]),
       itemBuilder: (_, index) {

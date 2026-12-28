@@ -1,9 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 import '../core/json_file.dart';
 import '../epub/model.dart';
 
-/// What the reader remembers about a book it has opened.
 class BookRecord {
   const BookRecord({
     required this.id,
@@ -13,19 +10,22 @@ class BookRecord {
     required this.opened,
   });
 
-  /// [Book.id].
   final String id;
   final String path;
   final BookPosition position;
-
-  /// From 0 to 1; 1 is a finished book.
   final double progress;
   final DateTime opened;
+
+  Map<String, Object> toJson() => {
+    'path': path,
+    'chapter': position.chapter,
+    'offset': position.offset,
+    'progress': progress,
+    'opened': opened.millisecondsSinceEpoch,
+  };
 }
 
-/// The progress of all opened books. A book is found by its path in the
-/// browser, and by its id when it has moved.
-class BookStore extends ChangeNotifier {
+class BookStore {
   BookStore(this._file) {
     for (final MapEntry(:key, :value) in _file.read().entries) {
       if (value case {
@@ -35,15 +35,19 @@ class BookStore extends ChangeNotifier {
         'progress': final num progress,
         'opened': final int opened,
       }) {
-        _add(
-          BookRecord(
-            id: key,
-            path: path,
-            position: BookPosition(chapter, offset),
-            progress: progress.toDouble(),
-            opened: DateTime.fromMillisecondsSinceEpoch(opened),
-          ),
+        final record = BookRecord(
+          id: key,
+          path: path,
+          position: BookPosition(chapter, offset),
+          progress: progress.toDouble(),
+          opened: DateTime.fromMillisecondsSinceEpoch(opened),
         );
+        _byId[key] = record;
+        // A replacement may have the same path and a different book ID.
+        final previous = _byPath[path];
+        if (previous == null || !previous.opened.isAfter(record.opened)) {
+          _byPath[path] = record;
+        }
       }
     }
   }
@@ -63,25 +67,12 @@ class BookStore extends ChangeNotifier {
   );
 
   void save(BookRecord record) {
-    _add(record);
-    _file.write({
-      for (final book in _byId.values)
-        book.id: {
-          'path': book.path,
-          'chapter': book.position.chapter,
-          'offset': book.position.offset,
-          'progress': book.progress,
-          'opened': book.opened.millisecondsSinceEpoch,
-        },
-    });
-    notifyListeners();
-  }
-
-  void _add(BookRecord record) {
-    if (_byId[record.id] case final old? when old.path != record.path) {
+    final old = _byId[record.id];
+    if (old != null && old.path != record.path && _byPath[old.path] == old) {
       _byPath.remove(old.path);
     }
     _byId[record.id] = record;
     _byPath[record.path] = record;
+    _file.write(_byId);
   }
 }
