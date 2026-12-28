@@ -89,13 +89,20 @@ class _LinuxApi {
 
   Future<Map<String, dynamic>> request(
     String method,
-    Map<String, String> params,
-  ) async {
+    Map<String, String> params, {
+    bool Function()? cancelled,
+  }) async {
+    void checkActive() {
+      if (_disposed || cancelled?.call() == true) {
+        throw const EasyDictException(EasyDictFailure.cancelled);
+      }
+    }
+
     for (var attempt = 0; attempt < 2; attempt++) {
-      if (_disposed) throw const EasyDictException(EasyDictFailure.cancelled);
+      checkActive();
       _timer?.cancel();
       final process = _process ?? await (_starting ??= _start());
-      if (_disposed) throw const EasyDictException(EasyDictFailure.cancelled);
+      checkActive();
       if (process != _process) continue;
       final id = ++_serial;
       final answer = Completer<Map<String, dynamic>>();
@@ -121,9 +128,12 @@ class _LinuxApi {
     throw const EasyDictException(EasyDictFailure.failed);
   }
 
-  void dispose() {
+  void dispose({bool force = false}) {
     _disposed = true;
-    if (_process case final process?) _lost(process);
+    if (_process case final process?) {
+      if (force) process.kill(ProcessSignal.sigkill);
+      _lost(process);
+    }
   }
 }
 

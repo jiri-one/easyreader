@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,6 +47,41 @@ void main() {
         );
       },
     );
+
+    for (final text in ['startup', 'crash']) {
+      test('drops a cancelled translation during helper $text', () async {
+        final dict = client();
+        final old = expectLater(
+          dict.translate(text),
+          failsWith(EasyDictFailure.cancelled),
+        );
+        if (text == 'crash') {
+          expect((await dict.lookup('translations')).text, text);
+        }
+        expect(await dict.translate('new'), 'Překlad\nnew');
+        await old;
+        expect((await dict.lookup('translations')).text, 'new');
+      });
+    }
+
+    testWidgets('a lookup timeout stops the helper and allows a fresh call', (
+      tester,
+    ) async {
+      final dict = client();
+      final first = await tester.runAsync(
+        () async => (await dict.status())!.version,
+      );
+      final failed = expectLater(
+        dict.lookup('silent'),
+        failsWith(EasyDictFailure.failed),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.runAsync(() async {
+        expect((await dict.status())!.version, isNot(first));
+        expect(Directory('/proc/$first').existsSync(), isFalse);
+      });
+      await failed;
+    });
 
     test('retries once after a helper dies', () async {
       final dict = client();
@@ -103,6 +139,43 @@ void main() {
       expect((await dict.lookup('go')).text, 'go');
     });
   }, skip: !Platform.isLinux);
+
+  testWidgets('Android allows 5 seconds for lookups and 60 for translations', (
+    tester,
+  ) async {
+    const channel = MethodChannel('easyreader/easydict');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final reply = Completer<String>();
+    messenger.setMockMethodCallHandler(channel, (_) => reply.future);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final dict = EasyDictClient.android();
+    addTearDown(dict.dispose);
+    final failures = <String>[];
+    Future<void> check(String name, Future<Object?> call) async {
+      await expectLater(call, failsWith(EasyDictFailure.failed));
+      failures.add(name);
+    }
+
+    try {
+      final requests = [
+        check('lookup', dict.lookup('word')),
+        check('status', dict.status()),
+        check('translate', dict.translate('some text')),
+      ];
+      await tester.pump(const Duration(seconds: 4));
+      expect(failures, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(failures, unorderedEquals(['lookup', 'status']));
+      await tester.pump(const Duration(seconds: 54));
+      expect(failures, hasLength(2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(failures.last, 'translate');
+      await Future.wait(requests);
+    } finally {
+      reply.complete('{}');
+      await tester.pump();
+    }
+  });
 
   test('Android calls the provider with JSON and opens both screens', () async {
     const channel = MethodChannel('easyreader/easydict');

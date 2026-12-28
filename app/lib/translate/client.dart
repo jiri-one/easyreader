@@ -59,15 +59,30 @@ class EasyDictClient implements EasyDict {
     T Function(Map<String, dynamic>) decode,
   ) async {
     if (_disposed) throw const EasyDictException(EasyDictFailure.cancelled);
+    final timeout = Duration(seconds: method == 'translate' ? 60 : 5);
     try {
       if (_createLinux != null) {
         final api = _linux ??= _createLinux();
-        return decode(await api.request(method, params));
+        final response = api.request(
+          method,
+          params,
+          cancelled: method == 'translate'
+              ? () => _current != params['request']
+              : null,
+        );
+        final result = await response.timeout(
+          timeout,
+          onTimeout: () {
+            if (_linux == api) _linux = null;
+            api.dispose(force: true);
+            throw const EasyDictException(EasyDictFailure.failed);
+          },
+        );
+        return decode(result);
       }
-      final result = await _channel.invokeMethod<String>(
-        method,
-        jsonEncode(params),
-      );
+      final result = await _channel
+          .invokeMethod<String>(method, jsonEncode(params))
+          .timeout(timeout);
       return decode(jsonDecode(result!) as Map<String, dynamic>);
     } on EasyDictException {
       rethrow;
