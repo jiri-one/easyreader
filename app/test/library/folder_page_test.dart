@@ -120,8 +120,7 @@ void main() {
       await tester.tap(find.text('Allow access to files'));
       await tester.pump();
       await _loaded(tester);
-      await tester.tap(find.text('Shelf'));
-      await _loaded(tester);
+      expect(find.text('Shelf'), findsOneWidget);
       expect(find.text('42%'), findsOneWidget);
       expect(find.text('finished'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
@@ -138,6 +137,36 @@ void main() {
     },
   );
 
+  testWidgets('restores a late book and the page that led to a subfolder', (
+    tester,
+  ) async {
+    for (var i = 1; i <= 26; i++) {
+      Directory('${root.path}/Shelf $i').createSync();
+    }
+    final last = File('${root.path}/Čítanka.epub')..createSync();
+    store.save(
+      BookRecord(
+        id: 'last',
+        path: last.path,
+        position: BookPosition.start,
+        progress: 0.72,
+        opened: DateTime(2026),
+      ),
+    );
+    await tester.pumpWidget(browser());
+    await _loaded(tester);
+    expect(find.text('72%'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+    expect(find.text('Shelf 1'), findsNothing);
+    await tester.tap(find.text('Shelf 26'));
+    await _loaded(tester);
+    expect(find.text('Shelf 26'), findsOneWidget);
+    expect(find.text(root.path), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await _loaded(tester);
+    expect(find.text('72%'), findsOneWidget);
+  });
+
   testWidgets('distinguishes missing, unreadable and empty paths', (
     tester,
   ) async {
@@ -149,7 +178,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await _loaded(tester);
     expect(find.text('This folder cannot be read.'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await tester.pumpWidget(browser());
     await _loaded(tester);
     expect(
       find.text('There are no EPUB books in this folder.'),

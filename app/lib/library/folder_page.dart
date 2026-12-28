@@ -46,6 +46,7 @@ enum _Problem { permission, missing, unreadable }
 
 class _FolderPageState extends State<FolderPage> {
   late String _path;
+  final _anchor = <String, String>{};
   List<FolderEntry>? _items;
   _Problem? _problem;
   int _request = 0;
@@ -55,6 +56,14 @@ class _FolderPageState extends State<FolderPage> {
   void initState() {
     super.initState();
     _path = widget.initialFolder;
+    final last = widget.store?.last?.path;
+    final prefix = _path == '/' ? '/' : '$_path/';
+    if (last != null &&
+        last.startsWith(prefix) &&
+        !last.substring(prefix.length).split('/').contains('..')) {
+      _path = File(last).parent.path;
+      _anchor[_path] = last;
+    }
     _read();
   }
 
@@ -62,6 +71,7 @@ class _FolderPageState extends State<FolderPage> {
   void didUpdateWidget(FolderPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialFolder != widget.initialFolder) {
+      _anchor.clear();
       _go(widget.initialFolder);
     }
   }
@@ -103,6 +113,7 @@ class _FolderPageState extends State<FolderPage> {
   }
 
   Future<void> _open(FolderEntry entry) async {
+    _anchor[_path] = entry.path;
     if (entry.folder) {
       _go(entry.path);
     } else {
@@ -121,8 +132,7 @@ class _FolderPageState extends State<FolderPage> {
         (widget.root == '/' ||
             parent == widget.root ||
             parent.startsWith('${widget.root}/'));
-    final canGoBack =
-        up && !_choosing && _path.startsWith('${widget.initialFolder}/');
+    final canGoBack = up && !_choosing && _path != widget.initialFolder;
     return PopScope(
       canPop: !canGoBack,
       onPopInvokedWithResult: (popped, _) {
@@ -141,7 +151,8 @@ class _FolderPageState extends State<FolderPage> {
         ],
         child: Column(
           children: [
-            if (_problem != _Problem.permission) ...[
+            if (_problem != _Problem.permission &&
+                (_choosing || canGoBack)) ...[
               Row(
                 children: [
                   EinkIcon(
@@ -152,12 +163,17 @@ class _FolderPageState extends State<FolderPage> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(right: 12),
-                      child: Text(
-                        _path,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.left,
-                        style: const TextStyle(fontSize: 15),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.none,
+                          alignment: Alignment.centerRight,
+                          clipBehavior: Clip.hardEdge,
+                          child: Text(
+                            _choosing ? _path : _path.split('/').last,
+                            style: const TextStyle(fontSize: 15),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -224,7 +240,8 @@ class _FolderPageState extends State<FolderPage> {
     return PagedList(
       key: ValueKey(_path),
       itemCount: items.length,
-      rowHeight: MediaQuery.textScalerOf(context).scale(44).clamp(54, 100),
+      initialIndex: items.indexWhere((item) => item.path == _anchor[_path]),
+      rowHeight: MediaQuery.textScalerOf(context).scale(37).clamp(50, 100),
       onOpen: (index) => _open(items[index]),
       itemBuilder: (_, index) {
         final entry = items[index];
@@ -251,6 +268,8 @@ class _Row extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
+            fontSize: 15.5,
+            height: 1.15,
             fontWeight: entry.folder ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
