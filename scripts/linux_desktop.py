@@ -134,7 +134,8 @@ def source_snapshot(sdk):
 
 def build_snapshot(source, revision, names, flutter, env):
     log_path = source.parent / 'build.log'
-    with log_path.open('w') as log:
+    with log_path.open('w') as log, (source / 'lease').open('a') as lease:
+        fcntl.flock(lease, fcntl.LOCK_SH)
         try:
             env = with_build_tools(env)
             archive = git('archive', revision, '--', *names)
@@ -146,7 +147,7 @@ def build_snapshot(source, revision, names, flutter, env):
             ):
                 subprocess.run(
                     [flutter, *FLUTTER_FLAGS, *args], cwd=source / 'app', env=env,
-                    stdout=log, stderr=subprocess.STDOUT, check=True,
+                    stdout=log, stderr=subprocess.STDOUT, check=True, pass_fds=(lease.fileno(),),
                 )
             bundles = list((source / 'app/build/linux').glob('*/release/bundle'))
             if len(bundles) != 1 or not complete(bundles[0]):
@@ -210,6 +211,10 @@ def activate(state, release):
 
 
 def prepare(state, args):
+    if not args.status:
+        for path in state.glob('build-*'):
+            if not path.is_symlink() and path.is_dir() and not in_use(path):
+                shutil.rmtree(path)
     env = build_environment(state)
     flutter, sdk = find_sdk(env)
     for attempt in range(3):

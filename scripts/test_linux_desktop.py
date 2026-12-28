@@ -125,6 +125,22 @@ class DesktopTests(unittest.TestCase):
         ])
         self.assertFalse(list(self.state.glob('build-*')))
 
+    def test_launch_cleans_only_abandoned_builds(self):
+        release = self.current().parent
+        abandoned = self.write('.ai/desktop/build-old/file', '').parent
+        active = self.state / 'build-active'
+        active.mkdir()
+        link = self.state / 'build-link'
+        link.symlink_to(release)
+        with (active / 'lease').open('a') as lease:
+            fcntl.flock(lease, fcntl.LOCK_SH)
+            self.current()
+            self.assertFalse(abandoned.exists())
+            self.assertTrue(active.exists())
+            self.assertTrue(link.is_symlink())
+        self.current()
+        self.assertFalse(active.exists())
+
     def test_added_deleted_files_and_sdk_changes_rebuild(self):
         first = self.current()
         self.write('app/lib/extra.dart', 'new file')
