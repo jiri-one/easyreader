@@ -91,7 +91,7 @@ void main() {
 
   test('hidden note anchors lead to the note body', () {
     final chapter = openBook('''<p>Text<a href="#fn">1</a></p>
-      <aside hidden epub:type="sidebar">Hidden</aside>
+      <aside hidden epub:type="sidebar" role="note">Hidden</aside>
       <aside hidden epub:type="other footnote" id="fn"><p>Body</p></aside>
       <aside hidden role="doc-footnote" id="role"><p>Role</p></aside>
       <p>Next</p>''').chapter(0);

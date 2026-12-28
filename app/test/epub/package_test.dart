@@ -164,13 +164,16 @@ void main() {
         <item id="text" href="c" media-type="text/plain"/>
         <item id="tei" href="notes.xml" media-type="application/tei+xml" fallback="html"/>
         <item id="html" href="d" media-type="application/xhtml+xml"/>
-        <item id="xml" href="e.xml" media-type="text/xml"/>''',
+        <item id="xml" href="e.xml" media-type="text/xml"/>
+        <item id="smil" href="f.smil" media-type="application/smil+xml" fallback="last"/>
+        <item id="last" href="g.xml" media-type="application/xml"/>''',
       spine: [
         'case',
         'plain',
         'text',
         'tei',
         'xml',
+        'smil',
       ].map((id) => '<itemref idref="$id"/>').join(),
       resources: {
         'OPS/a': '<p>Case</p>',
@@ -179,12 +182,14 @@ void main() {
         'OPS/notes.xml': '<TEI>Apparatus</TEI>',
         'OPS/d': '<p>Fallback</p>',
         'OPS/e.xml': '<html><p>XML</p></html>',
+        'OPS/f.smil': '<smil><body><seq/></body></smil>',
+        'OPS/g.xml': '<?xml version="1.0"?><html><p>Last</p></html>',
       },
     );
     String text(int i) => (b.chapter(i).blocks.first as TextBlock).text;
     expect(
       [for (var i = 1; i < b.chapterCount; i++) text(i)],
-      ['Case', 'Mislabeled', 'Fallback', 'XML'],
+      ['Case', 'Mislabeled', 'Fallback', 'XML', 'Last'],
     );
     expect(
       (b.chapter(0).blocks.single as TextBlock).runs.last.style.link,

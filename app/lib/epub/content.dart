@@ -11,14 +11,7 @@ import 'paragraph.dart';
 final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
 
 const _svgMetadata = {'defs', 'title', 'desc', 'metadata', 'style'};
-const _noteTypes = {
-  'footnote',
-  'endnote',
-  'note',
-  'rearnote',
-  'doc-footnote',
-  'doc-endnote',
-};
+const _noteTypes = {'footnote', 'endnote', 'note', 'rearnote'};
 
 const _skip = {
   'head',

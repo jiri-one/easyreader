@@ -12,6 +12,8 @@ typedef _Item = ({String? path, String? type, String? fallback});
 
 const _markupTypes = {'application/xhtml+xml', 'text/html', 'image/svg+xml'};
 final _markupPath = RegExp(r'\.(?:x?html?|xht|svg)$', caseSensitive: false);
+final _html = RegExp(r'<(?:\w+:)?(?:html|svg)\b', caseSensitive: false);
+final _tag = RegExp(r'^\s*<');
 
 class EpubPackage {
   EpubPackage(this.zip) {
@@ -173,7 +175,8 @@ class EpubPackage {
     }
     final chapter =
         chain.where(_isMarkup).firstOrNull ??
-        chain.where(_containsMarkup).firstOrNull;
+        chain.where((item) => _contains(item, _html)).firstOrNull ??
+        chain.where((item) => _contains(item, _tag)).firstOrNull;
     if (chapter == null) return null;
     for (final skipped in chain.takeWhile((item) => item != chapter)) {
       if (skipped.path != null) _fallbacks[skipped.path!] = chapter.path!;
@@ -185,10 +188,9 @@ class EpubPackage {
       item.path != null &&
       (_markupTypes.contains(item.type) || _markupPath.hasMatch(item.path!));
 
-  bool _containsMarkup(_Item item) {
+  bool _contains(_Item item, RegExp markup) {
     try {
-      return item.path != null &&
-          document(item.path!).trimLeft().startsWith('<');
+      return item.path != null && markup.hasMatch(document(item.path!));
     } on Exception {
       return false;
     }

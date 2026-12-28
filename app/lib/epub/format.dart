@@ -152,9 +152,7 @@ class Formatter {
       },
       scale: scale,
       link: link ?? base.link,
-      note:
-          base.note ||
-          tag == 'a' && hasType(attrs, const {'noteref', 'doc-noteref'}),
+      note: base.note || tag == 'a' && hasType(attrs, const {'noteref'}),
     );
 
     final inherited = parent.block;

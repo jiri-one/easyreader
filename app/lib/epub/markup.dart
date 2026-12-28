@@ -4,10 +4,14 @@ typedef Attributes = Map<String, String>;
 
 final whitespace = RegExp(r'\s+');
 
+/// Roles repeat the types of EPUB with a `doc-` prefix.
 bool hasType(Attributes attrs, Set<String> types) =>
-    '${attrs['epub:type'] ?? attrs['type']} ${attrs['role']}'
+    (attrs['epub:type'] ?? attrs['type'] ?? '')
         .split(whitespace)
-        .any(types.contains);
+        .any(types.contains) ||
+    (attrs['role'] ?? '')
+        .split(whitespace)
+        .any((role) => types.any((type) => role == 'doc-$type'));
 
 const _void = {
   'area',
