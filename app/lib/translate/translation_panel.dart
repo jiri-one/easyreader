@@ -29,9 +29,11 @@ class TranslationPanelState extends State<TranslationPanel> {
   int _number = 0;
   int _count = 1;
 
-  void turn(int by) {
+  bool turn(int by) {
     final next = (_number + by).clamp(0, _count - 1);
-    if (_number != next) setState(() => _number = next);
+    if (_number == next) return false;
+    setState(() => _number = next);
+    return true;
   }
 
   @override
@@ -64,7 +66,7 @@ class TranslationPanelState extends State<TranslationPanel> {
     final t = widget.translation;
     final s = AppLocalizations.of(context);
     final font = points(9.5).clamp(16.0, 23.0);
-    final span = _body(t, s, font);
+    final span = _body(t, s, DefaultTextStyle.of(context).style, font);
     final painter = TextPainter(text: span, textDirection: TextDirection.ltr)
       ..layout(maxWidth: box.maxWidth);
     final space = max(1.0, box.maxHeight - 48);
@@ -190,7 +192,12 @@ class TranslationPanelState extends State<TranslationPanel> {
   }
 }
 
-TextSpan _body(Translation t, AppLocalizations s, double font) {
+TextSpan _body(
+  Translation t,
+  AppLocalizations s,
+  TextStyle style,
+  double font,
+) {
   final children = <TextSpan>[];
   if (t.lookup case final lookup?) {
     for (final group in lookup.groups) {
@@ -239,7 +246,8 @@ TextSpan _body(Translation t, AppLocalizations s, double font) {
     children.add(TextSpan(text: t.paragraphs.join('\n')));
   }
   final status = switch (t.failure) {
-    EasyDictFailure.notInstalled => s.easyDictMissing,
+    EasyDictFailure.notInstalled =>
+      t.outdated ? s.easyDictOld : s.easyDictMissing,
     EasyDictFailure.modelMissing => s.translatorMissing,
     null when t.busy => s.translating,
     null when children.isNotEmpty => null,
@@ -250,7 +258,7 @@ TextSpan _body(Translation t, AppLocalizations s, double font) {
     children.add(TextSpan(text: '${children.isEmpty ? '' : '\n'}$status'));
   }
   return TextSpan(
-    style: TextStyle(color: Colors.black, fontSize: font, height: 1.26),
+    style: style.copyWith(color: Colors.black, fontSize: font, height: 1.26),
     children: children,
   );
 }

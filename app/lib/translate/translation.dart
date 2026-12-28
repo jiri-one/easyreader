@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../platform/host.dart';
 import 'easydict.dart';
 
 class Translation extends ChangeNotifier {
@@ -10,16 +11,19 @@ class Translation extends ChangeNotifier {
     this.source, {
     required this.single,
     required String from,
+    this.host = const Host(),
   }) {
     unawaited(_translate(from));
   }
 
   final EasyDict client;
+  final Host host;
   final String source;
   final bool single;
   Lookup? lookup;
   final paragraphs = <String>[];
   EasyDictFailure? failure;
+  bool outdated = false;
   bool busy = true;
   bool machine = false;
   bool _closed = false;
@@ -35,6 +39,7 @@ class Translation extends ChangeNotifier {
         }
       }
       machine = true;
+      if (single) notifyListeners();
       for (final paragraph in source.split('\n')) {
         if (paragraph.trim().isEmpty) continue;
         final translated = await client.translate(paragraph.trim(), from: from);
@@ -45,6 +50,13 @@ class Translation extends ChangeNotifier {
       }
     } on EasyDictException catch (error) {
       failure = error.failure;
+      if (!_closed && error.failure == EasyDictFailure.notInstalled) {
+        try {
+          outdated = await host.easyDictInstalled();
+        } on Exception {
+          outdated = false;
+        }
+      }
     } catch (_) {
       failure = EasyDictFailure.failed;
     } finally {
