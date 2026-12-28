@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -129,10 +130,17 @@ class MainActivity : FlutterActivity() {
             KeyEvent.KEYCODE_VOLUME_DOWN -> KeyEvent.KEYCODE_PAGE_DOWN
             else -> return super.dispatchKeyEvent(event)
         }
-        return super.dispatchKeyEvent(KeyEvent(
+        super.dispatchKeyEvent(KeyEvent(
             event.downTime, event.eventTime, event.action, key, event.repeatCount,
             event.metaState, event.deviceId, 0, event.flags, event.source
         ))
+        return true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android focuses no view in a window opened by touch, so Flutter would get no keys.
+        if (hasFocus && currentFocus == null) findViewById<View>(FLUTTER_VIEW_ID)?.requestFocus()
     }
 
     private companion object {
