@@ -10,7 +10,8 @@ String _label(String text) =>
 
 typedef _Item = ({String? path, String? type, String? fallback});
 
-final _markupPath = RegExp(r'\.(?:x?html?|xht|svg|xml)$', caseSensitive: false);
+const _markupTypes = {'application/xhtml+xml', 'text/html', 'image/svg+xml'};
+final _markupPath = RegExp(r'\.(?:x?html?|xht|svg)$', caseSensitive: false);
 
 class EpubPackage {
   EpubPackage(this.zip) {
@@ -95,7 +96,11 @@ class EpubPackage {
             final href = attrs['href'];
             if (id == null || href == null) return;
             final path = zip.resolve(opf, href);
-            final type = attrs['media-type'];
+            final type = attrs['media-type']
+                ?.split(';')
+                .first
+                .trim()
+                .toLowerCase();
             manifest[id] = (
               path: path,
               type: type,
@@ -162,25 +167,31 @@ class EpubPackage {
   }
 
   String? _chapter(_Item? item, Map<String, _Item> manifest) {
-    Set<_Item>? skipped;
-    while (item != null) {
-      final path = item.path;
-      if (path != null &&
-          (item.type == 'application/xhtml+xml' ||
-              item.type == 'text/html' ||
-              item.type == 'image/svg+xml' ||
-              _markupPath.hasMatch(path))) {
-        if (skipped != null) {
-          for (final other in skipped) {
-            if (other.path != null) _fallbacks[other.path!] = path;
-          }
-        }
-        return path;
-      }
-      if (item.fallback == null || !(skipped ??= {}).add(item)) break;
+    final chain = <_Item>{};
+    while (item != null && chain.add(item)) {
       item = manifest[item.fallback];
     }
-    return null;
+    final chapter =
+        chain.where(_isMarkup).firstOrNull ??
+        chain.where(_containsMarkup).firstOrNull;
+    if (chapter == null) return null;
+    for (final skipped in chain.takeWhile((item) => item != chapter)) {
+      if (skipped.path != null) _fallbacks[skipped.path!] = chapter.path!;
+    }
+    return chapter.path;
+  }
+
+  static bool _isMarkup(_Item item) =>
+      item.path != null &&
+      (_markupTypes.contains(item.type) || _markupPath.hasMatch(item.path!));
+
+  bool _containsMarkup(_Item item) {
+    try {
+      return item.path != null &&
+          document(item.path!).trimLeft().startsWith('<');
+    } on Exception {
+      return false;
+    }
   }
 
   String? _chapterPath(String base, String href) {

@@ -156,6 +156,42 @@ void main() {
     expect((b.chapter(1).blocks.single as TextBlock).text, 'Last');
   });
 
+  test('a chapter is recognised by its cleaned type or by its content', () {
+    final b = openBook(
+      'First<a href="../notes.xml">n</a>',
+      manifest: '''<item id="case" href="a" media-type=" Application/XHTML+XML; charset=utf-8"/>
+        <item id="plain" href="b" media-type="text/plain"/>
+        <item id="text" href="c" media-type="text/plain"/>
+        <item id="tei" href="notes.xml" media-type="application/tei+xml" fallback="html"/>
+        <item id="html" href="d" media-type="application/xhtml+xml"/>
+        <item id="xml" href="e.xml" media-type="text/xml"/>''',
+      spine: [
+        'case',
+        'plain',
+        'text',
+        'tei',
+        'xml',
+      ].map((id) => '<itemref idref="$id"/>').join(),
+      resources: {
+        'OPS/a': '<p>Case</p>',
+        'OPS/b': '\ufeff\n<p>Mislabeled</p>',
+        'OPS/c': 'Not a chapter',
+        'OPS/notes.xml': '<TEI>Apparatus</TEI>',
+        'OPS/d': '<p>Fallback</p>',
+        'OPS/e.xml': '<html><p>XML</p></html>',
+      },
+    );
+    String text(int i) => (b.chapter(i).blocks.first as TextBlock).text;
+    expect(
+      [for (var i = 1; i < b.chapterCount; i++) text(i)],
+      ['Case', 'Mislabeled', 'Fallback', 'XML'],
+    );
+    expect(
+      (b.chapter(0).blocks.single as TextBlock).runs.last.style.link,
+      const LinkTarget(3),
+    );
+  });
+
   test('commented links do not include nonlinear chapters', () {
     final b = openBook(
       '''<!-- <a href="ch2.xhtml">Draft</a>
