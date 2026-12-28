@@ -34,8 +34,6 @@ class _Host extends Host {
 
   @override
   Future<List<String>> fontFamilies() async => ['Roboto', 'Literata', 'ABC'];
-  @override
-  Future<List<String>> fontFiles() async => [];
 }
 
 void main() {

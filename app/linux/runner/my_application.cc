@@ -33,21 +33,18 @@ static char* books_folder() {
 
 static FlValue* font_families() {
   FlValue* names = fl_value_new_list();
-  auto* filter = FcPatternCreate();
-  auto* fields = FcObjectSetBuild(FC_FAMILY, FC_CHARSET, nullptr);
-  auto* fonts = FcFontList(nullptr, filter, fields);
   auto* required = FcCharSetCreate();
   for (const char* p = "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"; *p;
        p = g_utf8_next_char(p)) {
     FcCharSetAddChar(required, g_utf8_get_char(p));
   }
+  auto* filter = FcPatternCreate();
+  FcPatternAddCharSet(filter, FC_CHARSET, required);
+  auto* fields = FcObjectSetBuild(FC_FAMILY, nullptr);
+  auto* fonts = FcFontList(nullptr, filter, fields);
   for (int i = 0; i < fonts->nfont; ++i) {
-    auto* font = fonts->fonts[i];
     FcChar8* name;
-    FcCharSet* charset;
-    if (FcPatternGetCharSet(font, FC_CHARSET, 0, &charset) == FcResultMatch &&
-        FcCharSetIsSubset(required, charset) &&
-        FcPatternGetString(font, FC_FAMILY, 0, &name) == FcResultMatch) {
+    if (FcPatternGetString(fonts->fonts[i], FC_FAMILY, 0, &name) == FcResultMatch) {
       fl_value_append_take(names,
                            fl_value_new_string(reinterpret_cast<char*>(name)));
     }
@@ -74,16 +71,10 @@ static void handle_call(FlMethodChannel*, FlMethodCall* call,
     g_autofree char* dict = g_find_program_in_path("easydict");
     g_autofree char* api = g_find_program_in_path("easydict-api");
     result = fl_value_new_bool(dict || api);
-  } else if (g_str_equal(name, "hasFileAccess")) {
-    result = fl_value_new_bool(TRUE);
-  } else if (g_str_equal(name, "requestFileAccess")) {
-    result = fl_value_new_null();
   } else if (g_str_equal(name, "initialBook")) {
     self->ready = true;
     if (self->initial) result = fl_value_new_string(self->initial);
     g_clear_pointer(&self->initial, g_free);
-  } else if (g_str_equal(name, "fontFiles")) {
-    result = fl_value_new_list();
   } else if (g_str_equal(name, "fontFamilies")) {
     result = font_families();
   } else if (g_str_equal(name, "toggleFullScreen")) {

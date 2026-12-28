@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/services.dart';
 
 import '../platform/host.dart';
@@ -16,20 +17,23 @@ const bundledFonts = [
 class Fonts {
   Fonts(this._host);
 
+  static final _ready = SynchronousFuture(true);
   final Host _host;
   final _loaded = <String, Future<bool>>{};
   Map<String, List<FontFile>> _families = {};
 
   Future<List<String>> families() async {
-    final files = await _host.fontFiles();
-    final installed = await _host.fontFamilies();
-    _families = files.isEmpty ? {} : await Isolate.run(() => _group(files));
-    final names = {...installed, ..._families.keys}..removeAll(bundledFonts);
-    return [
-      ...bundledFonts,
-      ...names.toList()
-        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
-    ];
+    final Iterable<String> installed;
+    if (Platform.isAndroid) {
+      final files = await _host.fontFiles();
+      _families = files.isEmpty ? {} : await Isolate.run(() => _group(files));
+      installed = _families.keys;
+    } else {
+      installed = (await _host.fontFamilies()).toSet()..removeAll(bundledFonts);
+    }
+    final names = installed.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return [...bundledFonts, ...names];
   }
 
   static Map<String, List<FontFile>> _group(List<String> paths) {
@@ -47,11 +51,15 @@ class Fonts {
     return result;
   }
 
-  Future<bool> load(String family) async {
-    if (bundledFonts.contains(family)) return true;
-    if (_families.isEmpty && Platform.isAndroid) await families();
+  Future<bool> load(String family) {
+    if (!Platform.isAndroid || bundledFonts.contains(family)) return _ready;
+    return _loadFile(family);
+  }
+
+  Future<bool> _loadFile(String family) async {
+    if (_families.isEmpty) await families();
     final faces = _families[family];
-    if (faces == null) return !Platform.isAndroid;
+    if (faces == null) return false;
     return _loaded[family] ??= _register(family, faces);
   }
 

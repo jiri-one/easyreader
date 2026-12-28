@@ -39,12 +39,13 @@ class MainActivity : FlutterActivity() {
                 )
                 "hasFileAccess" -> result.success(hasAccess())
                 "requestFileAccess" -> requestAccess(result)
-                "fontFamilies", "toggleFullScreen" -> result.success(null)
                 "fontFiles" -> worker.execute {
-                    val files = listOf(File("/system/fonts"), File(storage, "Fonts"))
-                        .flatMap { it.listFiles().orEmpty().toList() }
-                        .filter { it.isFile && it.canRead() && it.extension.lowercase() in listOf("ttf", "otf") }
-                    result.success(files.map { it.path })
+                    val extensions = setOf("ttf", "otf")
+                    val files = sequenceOf(File("/system/fonts"), File(storage, "Fonts"))
+                        .flatMap { it.listFiles().orEmpty().asSequence() }
+                        .filter { it.extension.lowercase() in extensions && it.isFile && it.canRead() }
+                        .map { it.path }
+                    result.success(files.toList())
                 }
                 "initialBook" -> {
                     started = true
