@@ -98,4 +98,26 @@ void main() {
     expect(blocks.last.text, '  pre   served');
     expect(blocks.last.style.preformatted, isTrue);
   });
+
+  test('embedded CDATA, compatibility rules and print styles', () {
+    final chapter = openBook(
+      """<head><style><![CDATA[
+        section h2{display:none}
+        @supports(font-size: 0){ section h2 {display:block} }
+        @media print {p {display:none}}
+        @media screen, handheld {.screen {font-style: italic}}
+        @supports(display:flex) {p {display:none}}
+        h2{font-weight: normal;font-size:.8em}
+        sup{vertical-align:top}
+    ]]></style></head>
+    <body><section><h2>Heading</h2><p class="screen">A<sup>2</sup></p></section></body>""",
+    ).chapter(0);
+    final blocks = chapter.blocks.cast<TextBlock>();
+    expect(blocks.first.text, 'Heading');
+    expect(blocks.first.runs.single.style.bold, isTrue);
+    expect(blocks.first.runs.single.style.scale, greaterThan(1));
+    expect(blocks.last.text, 'A2');
+    expect(blocks.last.runs.first.style.italic, isTrue);
+    expect(blocks.last.runs.last.style.shift, TextShift.superscript);
+  });
 }

@@ -1,8 +1,9 @@
 import 'markup.dart';
 
 final _space = RegExp(r'\s+');
-final _comments = RegExp(r'/\*.*?\*/', dotAll: true);
-final _rules = RegExp(r'([^{}]+)\{([^{}]*)\}');
+final _comments = RegExp(r'/\*.*?\*/|<!\[CDATA\[|\]\]>|<!--|-->', dotAll: true);
+final _brace = RegExp(r'[{}]');
+final _supports = RegExp(r'^@supports\s*\(\s*([-a-z]+)\s*:\s*([^()]+)\)$');
 final _ident = RegExp(r'([.#]?)([-\w\u0080-\uffff]+|\*)');
 final _important = RegExp(r'!\s*important\s*$');
 
@@ -140,19 +141,55 @@ Map<String, String> _declarations(String source) {
   return values;
 }
 
+bool _applies(String prefix) {
+  if (prefix.startsWith('@media')) {
+    return !prefix.contains('print') ||
+        prefix.contains('screen') ||
+        prefix.contains('handheld') ||
+        prefix.contains('all');
+  }
+  final feature = _supports.firstMatch(prefix);
+  if (feature == null) return false;
+  if (feature[1] == 'display') {
+    return const {'none', 'block', 'inline'}.contains(feature[2]!.trim());
+  }
+  return _supported.contains(feature[1]);
+}
+
 class StyleSheet {
   StyleSheet(String css) {
-    for (final match in _rules.allMatches(css.replaceAll(_comments, ''))) {
-      final values = _declarations(match[2]!);
-      if (values.isEmpty) continue;
-      final prefix = match[1]!;
-      final selectorList = prefix.substring(prefix.lastIndexOf(';') + 1).trim();
-      if (selectorList.startsWith('@')) continue;
-      for (final source in selectorList.split(',')) {
-        _add(source.trim(), values);
+    css = css.replaceAll(_comments, '');
+    String? selectors;
+    var start = 0;
+    var skip = 0;
+    for (final brace in _brace.allMatches(css)) {
+      final piece = css.substring(start, brace.start);
+      start = brace.end;
+      if (brace[0] == '{') {
+        if (skip > 0) {
+          skip++;
+          continue;
+        }
+        final prefix = piece.substring(piece.lastIndexOf(';') + 1).trim();
+        if (prefix.startsWith('@')) {
+          if (!_applies(prefix.toLowerCase())) skip = 1;
+        } else {
+          selectors = prefix;
+        }
+      } else if (skip > 0) {
+        skip--;
+      } else if (selectors != null) {
+        final values = _declarations(piece);
+        if (values.isNotEmpty) {
+          for (final source in selectors.split(',')) {
+            _add(source.trim(), values);
+          }
+        }
+        selectors = null;
       }
     }
   }
+
   var _count = 0;
   final _byKey = <String, List<_Rule>>{};
 

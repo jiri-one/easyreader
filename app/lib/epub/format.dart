@@ -108,22 +108,20 @@ class Formatter {
           };
       scale =
           (_fontSize(size, base.scale * _body, _root, fallback * _body) / _body)
-              .clamp(.6, 2.5);
+              .clamp(heading == null ? .6 : 1.05, 2.5);
     }
     final decoration = css['text-decoration'];
     final weight = css['font-weight'];
     final inline = InlineStyle(
-      bold: switch (weight) {
-        'normal' || 'lighter' => false,
-        'bold' || 'bolder' => true,
-        null =>
+      bold:
           heading != null ||
-              tag == 'strong' ||
-              tag == 'b' ||
-              tag == 'th' ||
-              base.bold,
-        _ => (int.tryParse(weight) ?? (base.bold ? 700 : 400)) >= 600,
-      },
+          tag == 'th' ||
+          switch (weight) {
+            'normal' || 'lighter' => false,
+            'bold' || 'bolder' => true,
+            null => tag == 'strong' || tag == 'b' || base.bold,
+            _ => (int.tryParse(weight) ?? (base.bold ? 700 : 400)) >= 600,
+          },
       italic: switch (css['font-style']) {
         'normal' => false,
         'italic' || 'oblique' => true,
@@ -144,10 +142,12 @@ class Formatter {
       strikethrough:
           decoration?.contains('line-through') ??
           (base.strikethrough || tag == 's' || tag == 'del' || tag == 'strike'),
-      shift: switch (css['vertical-align'] ?? tag) {
-        'sup' || 'super' => TextShift.superscript,
+      shift: switch (css['vertical-align']) {
+        'super' => TextShift.superscript,
         'sub' => TextShift.subscript,
         'baseline' => TextShift.none,
+        _ when tag == 'sup' => TextShift.superscript,
+        _ when tag == 'sub' => TextShift.subscript,
         _ => base.shift,
       },
       scale: scale,
