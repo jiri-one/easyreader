@@ -152,4 +152,16 @@ void main() {
       expect(chapter.anchors['end'], 9);
     },
   );
+
+  test('anchors after pending spaces follow only spaces that are kept', () {
+    final ch = openBook(
+      """<p>one <i name="two" id="same">two</i> <a id="end"/></p>
+        <p><img src="pic.gif"/> <a id="after"/></p>""",
+      resources: {
+        'OPS/Text/pic.gif': [1],
+      },
+    ).chapter(0);
+    expect(ch.anchors, {'two': 4, 'same': 4, 'end': 7, 'after': 9});
+    expect(ch.length, 9);
+  });
 }

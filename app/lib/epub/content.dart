@@ -51,7 +51,7 @@ class ChapterReader {
   final _anchors = <String, int>{};
   final _frames = <_Frame>[];
   final _lists = <ListMarker>[];
-  var _paragraph = Paragraph();
+  late var _paragraph = Paragraph(_anchors);
   var _skipDepth = 0;
   var _cells = -1;
   var _top = 0.0;
@@ -113,9 +113,8 @@ class ChapterReader {
     final id = attrs['id'] ?? attrs['xml:id'];
     final name = attrs['name'];
     if (id == null && name == null) return;
-    final pos = _offset + _paragraph.position;
-    if (id != null && id.isNotEmpty) _anchors[id] ??= pos;
-    if (name != null && name.isNotEmpty) _anchors[name] ??= pos;
+    _paragraph.anchor(id, _offset);
+    _paragraph.anchor(name, _offset);
   }
 
   void _open(String tag, Attributes attrs) {
@@ -200,7 +199,7 @@ class ChapterReader {
 
   InlineImage? _image(Attributes attrs, Map<String, String> css) {
     final href = attrs['src'] ?? attrs['xlink:href'] ?? attrs['href'];
-    if (href == null) return null;
+    if (href == null || href.isEmpty || href.startsWith('#')) return null;
     final file = book.zip.find(resolvePath(path, href.split('#').first.trim()));
     if (file == null) return null;
     return InlineImage(
@@ -274,6 +273,6 @@ class ChapterReader {
         language == book.language ? null : language,
       ),
     );
-    _paragraph = Paragraph();
+    _paragraph = Paragraph(_anchors);
   }
 }

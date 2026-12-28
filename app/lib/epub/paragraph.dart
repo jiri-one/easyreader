@@ -3,6 +3,10 @@ import 'model.dart';
 bool _space(int c) => c == 32 || c == 9 || c == 10 || c == 12 || c == 13;
 
 class Paragraph {
+  Paragraph(this._anchors);
+
+  final Map<String, int> _anchors;
+  List<String>? _afterSpace;
   final _text = StringBuffer();
   final _runs = <TextRun>[];
   Map<int, InlineImage>? _images;
@@ -11,7 +15,12 @@ class Paragraph {
   var _atStart = true;
 
   bool get isEmpty => _text.isEmpty;
-  int get position => _text.length + (_pending == null ? 0 : 1);
+
+  void anchor(String? name, int offset) {
+    if (name == null || name.isEmpty || _anchors.containsKey(name)) return;
+    _anchors[name] = offset + _text.length;
+    if (_pending != null) (_afterSpace ??= []).add(name);
+  }
 
   void _use(InlineStyle style) {
     if (_current == style) return;
@@ -23,6 +32,12 @@ class Paragraph {
     if (_pending == null) return;
     _use(_pending!);
     _text.write(' ');
+    if (_afterSpace != null) {
+      for (final name in _afterSpace!) {
+        _anchors[name] = _anchors[name]! + 1;
+      }
+      _afterSpace = null;
+    }
     _pending = null;
   }
 
@@ -71,6 +86,7 @@ class Paragraph {
   }
 
   void lineBreak(InlineStyle style) {
+    _afterSpace = null;
     _pending = null;
     _use(style);
     _text.write('\n');
@@ -78,6 +94,7 @@ class Paragraph {
   }
 
   void cellSeparator() {
+    _afterSpace = null;
     _pending = null;
     _use(const InlineStyle());
     _text.write(' | ');
