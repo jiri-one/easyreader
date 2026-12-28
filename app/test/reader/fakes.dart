@@ -27,7 +27,6 @@ class TestReader {
   }) : book = TestBook(text, language, bookLanguage) {
     addTearDown(() {
       controller.dispose();
-      store.dispose();
       settings.dispose();
       directory.deleteSync(recursive: true);
     });

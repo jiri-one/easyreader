@@ -6,16 +6,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/reading_style.dart';
 import '../core/settings.dart';
 import '../core/units.dart';
 import '../l10n/app_localizations.dart';
 import '../layout/page.dart';
-import '../layout/page_style.dart';
 import '../platform/host.dart';
 import '../translate/client.dart';
 import '../translate/easydict.dart';
 import '../translate/translation_panel.dart';
 import '../ui/button.dart';
+import '../ui/page_direction.dart';
 import 'page_keys.dart';
 import 'reader_controller.dart';
 import 'reader_gestures.dart';
@@ -140,20 +141,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _size.height - _margin * 2 - _statusHeight,
     );
     if (textSize.isEmpty) return;
-    unawaited(
-      _reader.layout(
-        PageStyle(
-          family: s.fontFamily,
-          fontSize: points(s.fontSize),
-          weight: s.fontWeight,
-          italic: s.italic,
-          lineHeight: s.lineHeight,
-          justify: s.justify,
-          hyphenate: s.hyphenate,
-          size: textSize,
-        ),
-      ),
-    );
+    unawaited(_reader.layout(pageStyle(s, textSize)));
   }
 
   void _settingsChanged() {
@@ -355,8 +343,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _scroll(PointerSignalEvent event) {
     if (event is PointerScrollEvent) {
-      final delta = event.scrollDelta;
-      final amount = delta.dy.abs() >= delta.dx.abs() ? delta.dy : delta.dx;
+      final amount = dominantDelta(event.scrollDelta);
       if (amount != 0) unawaited(_turn(amount > 0 ? 1 : -1));
     }
   }

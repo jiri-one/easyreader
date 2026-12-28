@@ -1,6 +1,8 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/page_direction.dart';
+
 class PageKeys {
   PageKeys(this.turn);
 
@@ -11,19 +13,9 @@ class PageKeys {
 
   bool handle(KeyEvent event) {
     final key = event.logicalKey;
-    final direction = switch (key) {
-      LogicalKeyboardKey.pageDown ||
-      LogicalKeyboardKey.audioVolumeDown ||
-      LogicalKeyboardKey.arrowRight ||
-      LogicalKeyboardKey.arrowDown => 1,
-      LogicalKeyboardKey.pageUp ||
-      LogicalKeyboardKey.audioVolumeUp ||
-      LogicalKeyboardKey.arrowLeft ||
-      LogicalKeyboardKey.arrowUp => -1,
-      LogicalKeyboardKey.space =>
-        HardwareKeyboard.instance.isShiftPressed ? -1 : 1,
-      _ => null,
-    };
+    final direction = key == LogicalKeyboardKey.space
+        ? (HardwareKeyboard.instance.isShiftPressed ? -1 : 1)
+        : pageKeyDirection(key);
     if (direction == null) return false;
     if (event is KeyUpEvent) {
       if (_held == key) stop();
