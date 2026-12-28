@@ -206,4 +206,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get weightSemiBold => 'Semi-bold';
+
+  @override
+  String get wordSpacing => 'Word spacing';
 }

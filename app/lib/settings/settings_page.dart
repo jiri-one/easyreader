@@ -86,14 +86,37 @@ class SettingsPage extends StatelessWidget {
         (v) => settings.lineHeight = v,
       ),
       _step(
+        s.wordSpacing,
+        NumberFormat.percentPattern(s.localeName).format(settings.wordSpacing),
+        settings.wordSpacing,
+        Settings.wordSpacings,
+        (v) => settings.wordSpacing = v,
+      ),
+      _step(
         s.margins,
         '${number.format(settings.margin)} mm',
         settings.margin,
         Settings.margins,
         (v) => settings.margin = v,
       ),
-      _toggle(s.justify, settings.justify, (v) => settings.justify = v),
-      _toggle(s.hyphenate, settings.hyphenate, (v) => settings.hyphenate = v),
+      Row(
+        children: [
+          Expanded(
+            child: _toggle(
+              s.justify,
+              settings.justify,
+              (v) => settings.justify = v,
+            ),
+          ),
+          Expanded(
+            child: _toggle(
+              s.hyphenate,
+              settings.hyphenate,
+              (v) => settings.hyphenate = v,
+            ),
+          ),
+        ],
+      ),
       LayoutBuilder(
         builder: (_, constraints) => Row(
           children: [

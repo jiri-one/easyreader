@@ -478,6 +478,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Semi-bold'**
   String get weightSemiBold;
+
+  /// No description provided for @wordSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Word spacing'**
+  String get wordSpacing;
 }
 
 class _AppLocalizationsDelegate

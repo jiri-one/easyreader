@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 class PageStyle {
   const PageStyle({
     required this.family,
@@ -8,6 +10,7 @@ class PageStyle {
     this.weight = 400,
     this.italic = false,
     this.lineHeight = 1.3,
+    this.wordSpacing = 1,
     this.justify = true,
     this.hyphenate = true,
   });
@@ -18,30 +21,27 @@ class PageStyle {
   final int weight;
   final bool italic;
   final double lineHeight;
+  final double wordSpacing;
   final bool justify;
   final bool hyphenate;
 
-  @override
-  bool operator ==(Object other) =>
-      other is PageStyle &&
-      other.family == family &&
-      other.fontSize == fontSize &&
-      other.size == size &&
-      other.weight == weight &&
-      other.italic == italic &&
-      other.lineHeight == lineHeight &&
-      other.justify == justify &&
-      other.hyphenate == hyphenate;
-
-  @override
-  int get hashCode => Object.hash(
+  List<Object> get values => [
     family,
     fontSize,
-    size,
+    size.width,
+    size.height,
     weight,
     italic,
     lineHeight,
+    wordSpacing,
     justify,
     hyphenate,
-  );
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageStyle && listEquals(other.values, values);
+
+  @override
+  int get hashCode => Object.hashAll(values);
 }

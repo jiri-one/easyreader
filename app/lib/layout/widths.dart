@@ -50,6 +50,12 @@ class Widths {
   final _tables = <Face, Advances>{};
   late final _plain = _table(_base);
   late final space = _plain.advance(' ', 0, 0, 1);
+  late final gap = space * style.wordSpacing;
+
+  // Tells apart two fonts that share a family name.
+  late final fingerprint = _plain.whole(
+    'Příliš žluťoučký kůň. The quick brown fox, 0123456789',
+  );
 
   Advances table(InlineStyle run, {bool small = false}) {
     if (!small && run == const InlineStyle()) return _plain;
@@ -59,7 +65,7 @@ class Widths {
   Advances _table(Face font) {
     final known = _tables[font];
     if (known != null) return known;
-    if (_tables.length == 6) {
+    if (_tables.length == 32) {
       _tables.remove(_tables.keys.firstWhere((f) => f != _base));
     }
     return _tables[font] = Advances(font);
@@ -71,30 +77,47 @@ class Widths {
 class Advances {
   Advances(Face font) : _ink = ink(font), _columns = (160 / font.size).floor();
 
+  static const _ligatures = ['', 'ff', 'fi', 'ft', 'fl', 'fí', 'Th'];
+
   final TextStyle _ink;
   final int _columns;
-  final _ids = Uint8List(0x2100);
-  final _chars = <String>['', 'ff', 'fi', 'ft', 'fl', 'fí', 'Th'];
-  final _widths = Float32List(256 * 256);
+  // An open hash table: the preceding glyph is the high half of a key.
+  var _keys = Uint32List(512);
+  var _widths = Float32List(512);
+  int _count = 0;
   final _words = <String, double>{};
 
-  int get bytes => _widths.lengthInBytes + _ids.lengthInBytes;
+  int get bytes => _keys.lengthInBytes + _widths.lengthInBytes;
 
-  int _id(int code) {
-    if (code >= _ids.length) return 0;
-    final id = _ids[code];
-    if (id > 0) return id;
-    if (code < 32 ||
-        code == 0x85 ||
-        code == 0x2028 ||
-        code == 0x2029 ||
-        code == 0x200b) {
-      return 0;
+  static int _id(int code) => switch (code) {
+    < 32 || >= 0x2100 || 0x85 || 0x200b || 0x2028 || 0x2029 => 0,
+    0xa0 => 32,
+    _ => code,
+  };
+
+  static String _glyph(int id) =>
+      id < _ligatures.length ? _ligatures[id] : String.fromCharCode(id);
+
+  int _slot(int key) {
+    final mask = _keys.length - 1;
+    var i = (key * 0x9e3779b1 >> 15) & mask;
+    while (_keys[i] != key && _keys[i] != 0) {
+      i = (i + 1) & mask;
     }
-    if (_chars.length == 256) return 0;
-    final next = _chars.length;
-    _chars.add(String.fromCharCode(code));
-    return _ids[code] = next;
+    return i;
+  }
+
+  void _resize(int length) {
+    final keys = _keys;
+    final widths = _widths;
+    _keys = Uint32List(length);
+    _widths = Float32List(length);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] == 0) continue;
+      final slot = _slot(keys[i]);
+      _keys[slot] = keys[i];
+      _widths[slot] = widths[i];
+    }
   }
 
   int _preceding(String text, int start, int i) {
@@ -122,23 +145,28 @@ class Advances {
     final code = text.codeUnitAt(i);
     final id = _id(code);
     if (id == 0) return whole(text.substring(i, i + 1));
-    final left = _preceding(text, start, i);
-    final index = left * 256 + id;
-    final value = _widths[index];
-    if (value != 0) return value;
+    final key = _preceding(text, start, i) << 16 | id;
+    final slot = _slot(key);
+    if (_keys[slot] == key) return _widths[slot];
     _fill(text, start, i, end);
-    return _widths[index];
+    return _widths[_slot(key)];
   }
 
   void _fill(String text, int start, int i, int end) {
+    if (_count > 20000) {
+      _keys = Uint32List(512);
+      _widths = Float32List(512);
+      _count = 0;
+    }
     final pending = <int>[];
     void add(int key) {
-      if (_widths[key] != 0) return;
-      _widths[key] = double.nan;
+      if (_keys[_slot(key)] == key) return;
+      if (++_count * 2 > _keys.length) _resize(_keys.length * 2);
+      _keys[_slot(key)] = key;
       pending.add(key);
     }
 
-    final hyphen = _id(45);
+    const hyphen = 45;
     add(hyphen);
     final limit = math.min(end, i + 1024);
     for (; i < limit && pending.length < 48; i++) {
@@ -147,10 +175,10 @@ class Advances {
       if (id == 0) continue;
       final left = _preceding(text, start, i);
       add(id);
-      add(id * 256 + hyphen);
+      add(id << 16 | hyphen);
       if (left != 0) {
         add(left);
-        add(left * 256 + id);
+        add(left << 16 | id);
       }
     }
 
@@ -158,7 +186,7 @@ class Advances {
     final group = StringBuffer();
     var columns = 0;
     for (final key in pending) {
-      final word = _chars[key >> 8] + _chars[key & 255];
+      final word = _glyph(key >> 16) + _glyph(key & 0xffff);
       if (columns > 0 && columns + word.length > _columns) {
         // Skia loses fractional advances once the pen passes 256 logical pixels.
         builder
@@ -180,15 +208,15 @@ class Advances {
     p.dispose();
     for (var j = 0; j < pending.length; j++) {
       final key = pending[j];
-      final left = key >> 8;
-      _widths[key] = lines[j].width - _widths[left];
+      final left = key >> 16;
+      _widths[_slot(key)] =
+          lines[j].width - (left == 0 ? 0 : _widths[_slot(left)]);
     }
   }
 
   double hyphenAfter(int previous) {
-    final hyphen = _id(45);
-    final pair = _widths[_id(previous) * 256 + hyphen];
-    return pair == 0 ? _widths[hyphen] : pair;
+    final pair = _slot(_id(previous) << 16 | 45);
+    return _widths[_keys[pair] == 0 ? _slot(45) : pair];
   }
 
   double whole(String word) {

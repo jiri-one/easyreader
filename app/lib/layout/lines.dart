@@ -5,7 +5,8 @@ bool _cjk(int c) =>
     c >= 0x3040 && c <= 0x9fff ||
     c >= 0xac00 && c <= 0xd7af ||
     c >= 0xf900 && c <= 0xfaff;
-bool _gap(int c) => c == 32 || c == 0x200b || c == 9;
+const _nbsp = 0xa0;
+bool _gap(int c) => c == 32 || c == _nbsp || c == 0x200b || c == 9;
 bool _newLine(int c) => c == 10 || c == 13 || c == 0x2028 || c == 0x2029;
 
 const _closing = ',.!?;:%)]}»”’…、。！？：；，」』）】';
@@ -108,8 +109,9 @@ class _Flow {
     final align =
         block.style.align ??
         (style.justify ? BlockAlign.justify : BlockAlign.start);
+    _spread = block.style.preformatted ? 0 : widths.gap - widths.space;
     _shrink = align == BlockAlign.justify && !block.style.preformatted
-        ? widths.space / 8
+        ? widths.gap / 8
         : null;
     final marker = block.style.marker;
     final reserve = marker == null
@@ -131,6 +133,7 @@ class _Flow {
   late final bool keepShort;
   late double left;
   late double right;
+  late final double _spread;
   late final double? _shrink;
 
   bool _keep(int i, int start) {
@@ -156,6 +159,8 @@ class _Flow {
     final result = _Line(block, start, x, limit, height);
     var used = 0.0;
     var gaps = 0;
+    var inked = false;
+    var pending = false;
     var word = start;
     var beforeWord = 0.0;
     var i = start;
@@ -175,7 +180,8 @@ class _Flow {
         span = _Span(block, i, n);
         table = widths.table(span.style, small: span.small);
       }
-      final space = _gap(c);
+      final blank = _gap(c);
+      final space = blank && c != _nbsp;
       if (space && !block.style.preformatted) {
         if (i + 1 == n || _newLine(text.codeUnitAt(i + 1))) {
           result.finish(i, i + 2, used, gaps, height);
@@ -196,10 +202,23 @@ class _Flow {
               _cjk(c)) &&
           !_closing.contains(text[i]) &&
           !_opening.contains(text[i - 1]) &&
-          !space &&
+          !blank &&
           !_gap(previous)) {
         result.stop(i, i, used, gaps, height);
         word = i;
+      }
+      if (c == 32 || c == _nbsp) {
+        pending = inked;
+      } else {
+        inked = true;
+        if (pending) {
+          pending = false;
+          used += _spread;
+          if (_shrink != null) {
+            gaps++;
+            limit += _shrink;
+          }
+        }
       }
       if (i == word) beforeWord = used;
 
@@ -220,7 +239,7 @@ class _Flow {
       } else if (c == 9) {
         w = table.whole('\u2003');
       } else {
-        if ((i == word || i == span.start) && !space && !_cjk(c)) {
+        if ((i == word || i == span.start) && !blank && !_cjk(c)) {
           end = _complexEnd(text, i, span.end);
         }
         w = end > i + 1
@@ -257,15 +276,9 @@ class _Flow {
       height = h;
       previous = c;
       i = end;
-      if (space) {
-        if (block.style.preformatted) result.stop(i, i, used, 0, height);
-        word = i;
-        if (c == 32 &&
-            _shrink != null &&
-            (last == start || text.codeUnitAt(last - 1) != 32)) {
-          gaps++;
-          limit += _shrink;
-        }
+      if (blank) word = i;
+      if (space && block.style.preformatted) {
+        result.stop(i, i, used, 0, height);
       }
     }
     result.finish(n, n, used, gaps, height);

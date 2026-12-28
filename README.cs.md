@@ -8,11 +8,11 @@ Na Androidu povolte přístup k souborům a knihy uložte do složky `Books` ve 
 
 V nabídce **Nastavení → Jazyk aplikace** vyberte češtinu nebo angličtinu. Výchozí volba **Podle systému** převezme jazyk zařízení.
 
-Písmo, řádkování, okraje, zarovnání a dělení slov platí pro všechny knihy. Hodiny, čísla stránek a procenta lze zapnout zvlášť. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
+Písmo, řádkování, mezery mezi slovy, okraje, zarovnání a dělení slov platí pro všechny knihy. Hodiny, čísla stránek a procenta lze zapnout zvlášť. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
 
 ## Ovládání
 
-- Klepnutím na pravou polovinu nebo tahem doleva otočíte stránku dopředu. Klepnutím vlevo nebo tahem doprava se vrátíte. Listovat lze i tlačítky pro stránky a hlasitost, šipkami a kolečkem myši.
+- Klepnutím na pravou polovinu nebo tahem doleva otočíte stránku dopředu. Klepnutím vlevo nebo tahem doprava se vrátíte. Listovat lze i tlačítky pro stránky a hlasitost, šipkami a kolečkem myši. Když zařízení otočíte vzhůru nohama, otočí se s textem i dotyky a tlačítka.
 - Klepnutím na horní okraj, tahem dolů nebo klávesou `M` či `F10` otevřete nabídku knih, obsahu a nastavení. Tlačítko Zpět nebo `Esc` zavře panel, vrátí vás z odkazu nebo otevře seznam knih.
 - Podržením prstu na slově vyvoláte slovník. Tažením vyberete delší text. Je k tomu potřeba EasyDict s rozhraním pro čtečku (na Linuxu `easydict-api`). Pro překlad textu bez připojení si v EasyDictu stáhněte model pro příslušný směr překladu.
 - V knize listujete také mezerníkem a kombinací `Shift+mezerník`. `Home` a `End` přejdou na začátek a konec knihy, `T` otevře obsah, `+` a `-` mění velikost písma. `F11` na Linuxu přepíná zobrazení přes celou obrazovku.

@@ -27,4 +27,33 @@ void main() {
     settings.fontFamily = 'Garamond';
     expect((settings.fontFamily, changes), ('Garamond', 1));
   });
+
+  test('values that no control can set are limited or replaced', () {
+    File(path).writeAsStringSync(
+      '{"fontSize": 0, "fontWeight": 450, "lineHeight": 1e309, '
+      '"wordSpacing": -3, "margin": "wide", "justify": false}',
+    );
+    final settings = open();
+    expect(settings.fontSize, 6);
+    expect(settings.fontWeight, 400);
+    expect(settings.lineHeight, 2);
+    expect(settings.wordSpacing, 0.7);
+    expect(settings.margin, 1.5);
+    expect(settings.justify, isFalse);
+  });
+
+  test(
+    'a change that cannot be written applies and is saved with the next',
+    () {
+      final settings = open();
+      var changes = 0;
+      settings.addListener(() => changes++);
+      final obstacle = Directory('$path.new')..createSync();
+      settings.fontSize = 14;
+      expect((settings.fontSize, changes), (14, 1));
+      obstacle.deleteSync();
+      settings.italic = true;
+      expect(open().fontSize, 14);
+    },
+  );
 }

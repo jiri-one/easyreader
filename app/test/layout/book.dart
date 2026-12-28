@@ -73,6 +73,7 @@ Paginator pages(
   double height = 60,
   String? language,
   bool justify = true,
+  double wordSpacing = 1,
 }) {
   return Paginator(
     TestBook([b.chapter], language: language),
@@ -81,6 +82,7 @@ Paginator pages(
       fontSize: 10,
       lineHeight: 1,
       size: Size(width, height),
+      wordSpacing: wordSpacing,
       justify: justify,
     ),
   );

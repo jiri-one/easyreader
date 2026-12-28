@@ -8,11 +8,11 @@ On Android, allow file access and put books in `Books` in shared storage. On Lin
 
 In **Settings → App language**, choose Čeština or English, or leave **System** selected to follow the device language.
 
-The font, spacing, margins, justification and hyphenation apply to all books. The clock, page numbers and percentage can be switched on separately. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
+The font, line and word spacing, margins, justification and hyphenation apply to all books. The clock, page numbers and percentage can be switched on separately. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
 
 ## Controls
 
-- Tap the right half or swipe left to go forward. Tap the left half or swipe right to go back. The page and volume buttons, arrow keys and mouse wheel also turn pages.
+- Tap the right half or swipe left to go forward. Tap the left half or swipe right to go back. The page and volume buttons, arrow keys and mouse wheel also turn pages. Turn the device upside down and the touches and page buttons turn with it.
 - Tap the top edge, swipe down or press `M` or `F10` for books, contents and settings. Back or `Esc` closes the panel, returns from a link or takes you to the books.
 - Hold a word to look it up. Drag to select a passage. This needs EasyDict with its reader API (`easydict-api` on Linux). For offline text translation, download the corresponding model in EasyDict.
 - In a book, use `Space` and `Shift+Space` to turn pages, `Home` and `End` for the first and last pages, `T` for contents and `+` or `-` for font size. `F11` toggles full screen on Linux.

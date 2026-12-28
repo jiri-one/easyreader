@@ -28,7 +28,7 @@
   "fontUnavailable": "Toto písmo nejde načíst.",
   "fontWeight": "Tloušťka",
   "getTranslator": "Stáhnout v EasyDictu",
-  "hint": "Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržení prstu slovo přeloží. Když držíš a táhneš dál, přeloží se delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.",
+  "hint": "Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržte prst na slově a zobrazí se jeho překlad. Tažením dál vyberete delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.",
   "hyphenate": "Dělit slova",
   "hyphenation": "Vzory pro dělení slov",
   "italic": "Kurzíva",
@@ -63,5 +63,6 @@
   "weightBold": "Tučné",
   "weightMedium": "Střední",
   "weightNormal": "Normální",
-  "weightSemiBold": "Polotučné"
+  "weightSemiBold": "Polotučné",
+  "wordSpacing": "Mezery mezi slovy"
 }

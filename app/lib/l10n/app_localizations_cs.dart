@@ -99,7 +99,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get hint =>
-      'Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržení prstu slovo přeloží. Když držíš a táhneš dál, přeloží se delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.';
+      'Klepnutí na pravou polovinu otočí stránku, na levou polovinu ji vrátí.\n\nPodržte prst na slově a zobrazí se jeho překlad. Tažením dál vyberete delší text.\n\nKlepnutí na horní okraj ukáže knihy, obsah a písmo.';
 
   @override
   String get hyphenate => 'Dělit slova';
@@ -206,4 +206,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get weightSemiBold => 'Polotučné';
+
+  @override
+  String get wordSpacing => 'Mezery mezi slovy';
 }

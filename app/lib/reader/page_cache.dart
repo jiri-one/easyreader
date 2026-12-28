@@ -12,21 +12,7 @@ class PageCache {
 
   File _file(String id, PageStyle style) {
     final book = base64Url.encode(utf8.encode(id));
-    final key = base64Url.encode(
-      utf8.encode(
-        jsonEncode([
-          style.family,
-          style.fontSize,
-          style.weight,
-          style.italic,
-          style.lineHeight,
-          style.justify,
-          style.hyphenate,
-          style.size.width,
-          style.size.height,
-        ]),
-      ),
-    );
+    final key = base64Url.encode(utf8.encode(jsonEncode(style.values)));
     return File('${_root.path}/$book/$key');
   }
 

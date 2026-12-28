@@ -1,12 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import 'json_file.dart';
+
+typedef _Range = ({double min, double max, double step});
 
 class Settings extends ChangeNotifier {
   Settings(this._file) : _values = _file.read();
 
   static const fontSizes = (min: 6.0, max: 40.0, step: 0.5);
   static const lineHeights = (min: 1.0, max: 2.0, step: 0.05);
+  static const wordSpacings = (min: 0.7, max: 2.0, step: 0.1);
   static const margins = (min: 0.0, max: 15.0, step: 0.5);
   static const fontWeights = [400, 500, 600, 700];
 
@@ -27,20 +32,28 @@ class Settings extends ChangeNotifier {
   }
 
   // Store points so the physical size survives a change of screen.
-  double get fontSize => _get<num>('fontSize', 12).toDouble();
+  double get fontSize => _number('fontSize', 12, fontSizes);
   set fontSize(double value) => _set('fontSize', _within(value, fontSizes));
 
-  int get fontWeight => _get('fontWeight', 400);
+  int get fontWeight {
+    final value = _get('fontWeight', 400);
+    return fontWeights.contains(value) ? value : 400;
+  }
+
   set fontWeight(int value) => _set('fontWeight', value);
 
   bool get italic => _get('italic', false);
   set italic(bool value) => _set('italic', value);
 
-  double get lineHeight => _get<num>('lineHeight', 1.3).toDouble();
+  double get lineHeight => _number('lineHeight', 1.3, lineHeights);
   set lineHeight(double value) =>
       _set('lineHeight', _within(value, lineHeights));
 
-  double get margin => _get<num>('margin', 1.5).toDouble();
+  double get wordSpacing => _number('wordSpacing', 1, wordSpacings);
+  set wordSpacing(double value) =>
+      _set('wordSpacing', _within(value, wordSpacings));
+
+  double get margin => _number('margin', 1.5, margins);
   set margin(double value) => _set('margin', _within(value, margins));
 
   bool get justify => _get('justify', true);
@@ -69,19 +82,24 @@ class Settings extends ChangeNotifier {
     _ => fallback,
   };
 
+  double _number(String key, double fallback, _Range range) =>
+      _within(_get<num>(key, fallback).toDouble(), range);
+
   void _set(String key, Object? value) {
     if (_values[key] == value) return;
     _values[key] = value;
-    _file.write(_values);
+    try {
+      _file.write(_values);
+    } on FileSystemException {
+      // The next change writes this one too.
+    }
     notifyListeners();
   }
 
-  static double _within(
-    double value,
-    ({double min, double max, double step}) range,
-  ) {
-    final stepped = (value / range.step).round() * range.step;
+  static double _within(double value, _Range range) {
+    final limited = value.clamp(range.min, range.max);
+    final stepped = (limited / range.step).round() * range.step;
     // Prevent repeated 0.05 steps from drifting.
-    return (stepped.clamp(range.min, range.max) * 100).round() / 100;
+    return (stepped * 100).round() / 100;
   }
 }

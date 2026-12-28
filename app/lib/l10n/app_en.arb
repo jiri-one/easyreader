@@ -63,5 +63,6 @@
   "weightBold": "Bold",
   "weightMedium": "Medium",
   "weightNormal": "Normal",
-  "weightSemiBold": "Semi-bold"
+  "weightSemiBold": "Semi-bold",
+  "wordSpacing": "Word spacing"
 }

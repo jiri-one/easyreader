@@ -196,14 +196,17 @@ void main() {
         expect(test.complete, isFalse);
         test.dispose();
       }
-      const other = PageStyle(
-        family: 'Ahem',
-        fontSize: 11,
-        size: Size(134, 58),
-      );
-      final changed = PageIndex(Paginator(book, other), saved: data);
-      expect(changed.complete, isFalse);
-      changed.dispose();
+      for (final (fontSize, wordSpacing) in [(11.0, 1.0), (10.0, 1.1)]) {
+        final other = PageStyle(
+          family: 'Ahem',
+          fontSize: fontSize,
+          wordSpacing: wordSpacing,
+          size: style.size,
+        );
+        final changed = PageIndex(Paginator(book, other), saved: data);
+        expect(changed.complete, isFalse);
+        changed.dispose();
+      }
       index.dispose();
       p.dispose();
     },

@@ -17,18 +17,50 @@ void main() {
       italic: true,
     );
     final widths = Widths(page);
-    for (var i = 0; i < 16; i++) {
+    final plain = widths.table(const InlineStyle());
+    for (var i = 0; i < 100; i++) {
       final run = InlineStyle(
-        scale: 1 + i / 16,
+        scale: 1 + i / 100,
         bold: i.isOdd,
         italic: i % 3 == 0,
       );
       final table = widths.table(run);
       expect(table.advance('a', 0, 0, 1), closeTo(10 * run.scale, 0.02));
-      expect(widths.bytes, lessThan(2000000));
+      expect(widths.bytes, lessThan(200000));
     }
+    expect(widths.table(const InlineStyle()), same(plain));
     expect(face(page, const InlineStyle()).slant, FontStyle.italic);
     expect(face(page, const InlineStyle(italic: true)).slant, FontStyle.normal);
+  });
+
+  test('advances do not depend on what was measured before', () async {
+    for (final family in ['Literata', 'Bitter']) {
+      await (FontLoader(
+        family,
+      )..addFont(rootBundle.load('assets/fonts/$family.ttf'))).load();
+    }
+    Widths widths(String family) =>
+        Widths(PageStyle(family: family, fontSize: 27, size: Size.zero));
+    final used = widths('Literata').table(const InlineStyle());
+    final alphabet = String.fromCharCodes([
+      for (var c = 0xa1; c < 0x500; c++) ...[c, 32],
+    ]);
+    for (var i = 0; i < alphabet.length; i++) {
+      used.advance(alphabet, 0, i, alphabet.length);
+    }
+    final fresh = widths('Literata').table(const InlineStyle());
+    const line = 'Čtyři officers’ efficient coffee – Tři šálky.';
+    for (var i = 0; i < line.length; i++) {
+      expect(
+        used.advance(line, 0, i, line.length),
+        closeTo(fresh.advance(line, 0, i, line.length), 0.001),
+      );
+    }
+    expect(widths('Literata').fingerprint, widths('Literata').fingerprint);
+    expect(
+      widths('Literata').fingerprint,
+      isNot(closeTo(widths('Bitter').fingerprint, 1)),
+    );
   });
 
   for (final family in ['Literata', 'NotoSerif', 'Bitter']) {

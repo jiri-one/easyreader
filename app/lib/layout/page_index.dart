@@ -46,7 +46,7 @@ class PageIndex extends ChangeNotifier {
     if (saved != null) _restore(saved);
   }
 
-  static const _version = 2;
+  static const _version = 3;
   final Paginator _paginator;
   List<_Starts> get _chapters => _paginator._chapters;
   Book get _book => _paginator.book;
@@ -149,22 +149,12 @@ class PageIndex extends ChangeNotifier {
     if (!_cancelled) notifyListeners();
   }
 
-  String get _key {
-    final style = _paginator.style;
-    return jsonEncode([
-      _book.id,
-      _book.chapterCount,
-      style.family,
-      style.fontSize,
-      style.weight,
-      style.italic,
-      style.lineHeight,
-      style.size.width,
-      style.size.height,
-      style.justify,
-      style.hyphenate,
-    ]);
-  }
+  String get _key => jsonEncode([
+    _book.id,
+    _book.chapterCount,
+    ..._paginator.style.values,
+    _paginator._widths.fingerprint,
+  ]);
 
   Uint8List save() {
     if (!complete) throw StateError('Page count unfinished');

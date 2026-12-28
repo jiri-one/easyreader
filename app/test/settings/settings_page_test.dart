@@ -91,7 +91,7 @@ void main() {
         tester.widget<Sample>(find.byType(Sample)).settings.fontSize,
         size,
       );
-      for (final index in [1, 2, 3]) {
+      for (final index in [1, 2, 3, 4]) {
         await tester.tap(find.byIcon(Icons.add).at(index));
         await tester.pump();
       }
@@ -109,6 +109,7 @@ void main() {
       final saved = Settings(JsonFile('${folder.path}/settings.json'));
       expect(saved.fontWeight, 500);
       expect(saved.lineHeight, 1.35);
+      expect(saved.wordSpacing, 1.1);
       expect(saved.margin, 2);
       expect(saved.italic, isTrue);
       expect(saved.justify, isFalse);

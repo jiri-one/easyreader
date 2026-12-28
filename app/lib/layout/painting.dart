@@ -75,64 +75,89 @@ class _Item {
     final b = row.block;
     final text = b.text.substring(row.start, row.end);
     final rtl = _rtl.hasMatch(text);
-    var spacing = 0.0;
-    if (row.gaps > 0) {
-      final extra = (row.available - row.width) / row.gaps;
-      if (extra <= style.fontSize * 2) spacing = extra;
-    }
-    final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
     final marker = row.start == 0 ? b.style.marker : null;
-    if (marker != null) {
-      final prefix = '$marker\u2004';
-      _prefix = prefix.length;
-      builder
-        ..pushStyle(ink(face(style, const InlineStyle())))
-        ..addText(prefix)
-        ..pop();
+    final prefix = marker == null ? '' : '$marker\u2004';
+    _prefix = prefix.length;
+    final images = <InlineImage>[];
+    final styled = <_Span>[];
+
+    Paragraph build(double spacing) {
+      final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
+      if (marker != null) {
+        builder
+          ..pushStyle(ink(face(style, const InlineStyle())))
+          ..addText(prefix)
+          ..pop();
+      }
+      images.clear();
+      styled.clear();
+      for (var i = row.start; i < row.end;) {
+        final span = _Span(b, i, row.end);
+        if (span.style.link != null || span.style.shift != TextShift.none) {
+          styled.add(span);
+        }
+        final font = face(style, span.style, small: span.small);
+        builder.pushStyle(ink(font, spacing: spacing, style: span.style));
+        void add(int from, int to) {
+          if (from == to) return;
+          final part = from == row.start && to == row.end && !span.small
+              ? text
+              : span.slice(from, to);
+          builder.addText(
+            b.style.preformatted
+                ? part.replaceAll('\t', '\u2003')
+                : part.replaceAll('\u00a0', ' '),
+          );
+        }
+
+        var at = i;
+        if (b.images.isNotEmpty) {
+          for (var j = i; j < span.end; j++) {
+            final image = b.images[j];
+            if (image == null) continue;
+            add(at, j);
+            final size = paginator._imageSize(image, row.available);
+            builder.addPlaceholder(
+              size.width,
+              size.height,
+              PlaceholderAlignment.middle,
+            );
+            images.add(image);
+            at = j + 1;
+          }
+        }
+        add(at, span.end);
+        if (span.end == row.end && row.hyphen) builder.addText('-');
+        builder.pop();
+        i = span.end;
+      }
+      return builder.build()
+        ..layout(const ParagraphConstraints(width: double.infinity));
     }
 
-    List<InlineImage>? images;
-    List<_Span>? styled;
-    for (var i = row.start; i < row.end;) {
-      final span = _Span(b, i, row.end);
-      if (span.style.link != null || span.style.shift != TextShift.none) {
-        (styled ??= []).add(span);
-      }
-      final font = face(style, span.style, small: span.small);
-      builder.pushStyle(ink(font, spacing: spacing, style: span.style));
-      var at = i;
-      if (b.images.isNotEmpty) {
-        for (var j = i; j < span.end; j++) {
-          final image = b.images[j];
-          if (image == null) continue;
-          if (at < j) builder.addText(span.slice(at, j));
-          final size = paginator._imageSize(image, row.available);
-          builder.addPlaceholder(
-            size.width,
-            size.height,
-            PlaceholderAlignment.middle,
-          );
-          (images ??= []).add(image);
-          at = j + 1;
-        }
-      }
-      if (at < span.end) {
-        final part = at == row.start && span.end == row.end && !span.small
-            ? text
-            : span.slice(at, span.end);
-        builder.addText(
-          b.style.preformatted ? part.replaceAll('\t', '\u2003') : part,
-        );
-      }
-      if (span.end == row.end && row.hyphen) builder.addText('-');
-      builder.pop();
-      i = span.end;
-    }
-    final p = _paragraph = builder.build()
-      ..layout(const ParagraphConstraints(width: double.infinity));
+    final widths = paginator._widths;
+    final spread = b.style.preformatted ? 0.0 : widths.gap - widths.space;
+    final widest = spread + style.fontSize * 2;
+    var spacing = spread + (row.available - row.width) / row.gaps;
+    final justified = row.gaps > 0 && spacing <= widest;
+    if (!justified) spacing = spread;
+    var p = build(spacing);
     final prefixWidth = _prefix == 0
         ? 0.0
         : p.getBoxesForRange(0, _prefix).first.toRect().width;
+    final width = p.longestLine - prefixWidth;
+    if (justified && (width - row.available).abs() > 0.5) {
+      // Skia skips a gap where no line may end, like the one in "Why ?".
+      final tight = build(0);
+      final natural = tight.longestLine - prefixWidth;
+      tight.dispose();
+      spacing *= (row.available - natural) / (width - natural);
+      if (spacing.abs() <= widest) {
+        p.dispose();
+        p = build(spacing);
+      }
+    }
+    _paragraph = p;
     final free = row.available - p.longestLine + prefixWidth;
     final dx = switch (b.style.align) {
       BlockAlign.center => free / 2,
@@ -143,7 +168,7 @@ class _Item {
       row.left - prefixWidth + dx,
       top + (row.height - p.height) / 2,
     );
-    if (images != null) {
+    if (images.isNotEmpty) {
       final boxes = p.getBoxesForPlaceholders();
       for (var i = 0; i < boxes.length; i++) {
         page._pictures.add(
@@ -151,7 +176,6 @@ class _Item {
         );
       }
     }
-    if (styled == null) return;
     for (final span in styled) {
       final box = bounds(
         TextRange(start: block.start + span.start, end: block.start + span.end),

@@ -10,6 +10,7 @@ PageStyle pageStyle(Settings settings, Size size) => PageStyle(
   weight: settings.fontWeight,
   italic: settings.italic,
   lineHeight: settings.lineHeight,
+  wordSpacing: settings.wordSpacing,
   justify: settings.justify,
   hyphenate: settings.hyphenate,
   size: size,

@@ -139,6 +139,30 @@ void main() {
     },
   );
 
+  test('word spacing widens every gap between words and moves the breaks', () {
+    final b = Blocks()..add('ab cd\u00a0ef gh');
+    PageLayout spaced(double width, {bool justify = false}) =>
+        open(pages(b, width: width, justify: justify, wordSpacing: 1.5));
+    expect(spaced(130).boxes(range(0, 11)).single.width, closeTo(125, 0.01));
+    expect(spaced(120).boxes(range(0, 11)).length, 2);
+    final justified = spaced(110, justify: true);
+    for (final (word, left) in [(0, 0.0), (3, 45.0), (6, 90.0)]) {
+      final box = justified.boxes(range(word, word + 2)).single;
+      expect(box.left, closeTo(left, 0.01));
+    }
+    final code = Blocks()
+      ..add('a  b', style: const BlockStyle(preformatted: true));
+    expect(
+      open(pages(code, wordSpacing: 2)).boxes(range(0, 4)).single.width,
+      closeTo(40, 0.01),
+    );
+  });
+
+  test('a line justifies exactly with a gap before punctuation', () {
+    final page = open(pages(Blocks()..add('ab ! cd ef'), width: 75));
+    expect(page.boxes(range(0, 7)).single.width, closeTo(75, 0.01));
+  });
+
   test('links and whole words are addressed in chapter positions', () {
     const link = LinkTarget(0, 'n');
     final b = Blocks()
