@@ -1,88 +1,197 @@
+import 'dart:convert' show jsonEncode;
+import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/widgets.dart' show Characters;
 
 import '../epub/model.dart';
+import 'hyphenation.dart';
 import 'page_style.dart';
+import 'widths.dart';
 
-/// One page, laid out and ready to paint. Points and rectangles are relative
-/// to the top left corner of the text.
-abstract interface class PageLayout {
-  int get chapter;
+part 'lines.dart';
+part 'pagination.dart';
+part 'page_index.dart';
+part 'painting.dart';
 
-  /// The offset of the first character on the page.
-  int get start;
+const _languages = ['en', 'en-gb', 'cs', 'sk', 'de'];
 
-  /// The offset where the next page starts, or the length of the chapter.
-  int get end;
-
-  /// The selected words are inverted.
-  void paint(Canvas canvas, {TextRange selection});
-
-  /// Completes when the images of the page can be painted; null without any.
-  Future<void>? get images;
-
-  /// The word under [point]. With [nearest] the closest one on the page, for
-  /// a finger that drags a selection past the end of a line.
-  TextRange? wordAt(Offset point, {bool nearest = false});
-
-  LinkTarget? linkAt(Offset point, {double slop = 0});
-
-  List<Rect> boxes(TextRange range);
-
-  /// The text of the book, paragraphs separated by a line feed.
-  String text(TextRange range);
-
-  /// The language of the text at [offset], when the book gives one.
-  String? languageAt(int offset);
-
-  void dispose();
+int _bit(String? language) {
+  final index = _languages.indexOf(language ?? '');
+  return index == -1 ? 0 : 1 << index;
 }
 
-/// Breaks the chapters of a book into pages of one style.
-abstract interface class Paginator {
-  factory Paginator(Book book, PageStyle style) => throw UnimplementedError();
+class Paginator {
+  Paginator(this.book, this.style)
+    : _widths = Widths(style),
+      _chapters = List.generate(book.chapterCount, (_) => _Starts());
 
-  Book get book;
+  final Book book;
+  final PageStyle style;
+  final Widths _widths;
+  final List<_Starts> _chapters;
+  final _patterns = <String, Hyphenator>{};
+  final _loading = <String, Future<Hyphenator>>{};
+  int _loaded = 0;
+  int _current = -1;
+  Chapter? _content;
+  bool _disposed = false;
 
-  PageStyle get style;
+  Chapter _chapter(int index) {
+    if (_current == index) return _content!;
+    final result = book.chapter(index);
+    _content = result;
+    _current = index;
+    return result;
+  }
 
-  /// The page that starts at [start], which has to be a start of a page.
-  PageLayout page(BookPosition start);
+  Future<void> _prepare(_Starts starts, Chapter content) async {
+    if (!style.hyphenate) return;
+    var languages = starts.languages ?? 0;
+    if (starts.languages == null) {
+      final main = _bit(patternLanguage(book.language));
+      for (final block in content.blocks) {
+        if (block is TextBlock && !block.style.preformatted) {
+          languages |= block.language == null
+              ? main
+              : _bit(patternLanguage(block.language));
+        }
+      }
+    }
+    for (final name in _languages) {
+      final bit = _bit(name);
+      if (languages & bit == 0 || _loaded & bit != 0) continue;
+      final patterns = await (_loading[name] ??= Hyphenator.load(name));
+      if (_disposed) return;
+      _patterns[name] = patterns;
+      _loaded |= bit;
+    }
+    // A synchronous turn may have already fixed the breaks for this chapter.
+    starts.languages ??= languages;
+  }
 
-  /// The start of the page that holds [position].
-  BookPosition pageStart(BookPosition position);
+  PageLayout page(BookPosition start) {
+    final content = _chapter(start.chapter);
+    final starts = _chapters[start.chapter];
+    final page = PageLayout._(
+      start.chapter,
+      start.offset,
+      content,
+      book.language,
+      style,
+    );
+    final pass = _Pass(this, content, starts, start.offset, page);
+    while (!pass.done) {
+      pass.step();
+    }
+    starts.record(start.offset, pass.offset, content.length);
+    page._finish(this, pass.offset);
+    return page;
+  }
 
-  /// Null at the end of the book.
-  BookPosition? next(PageLayout page);
+  BookPosition pageStart(BookPosition position) {
+    final chapter = position.chapter;
+    final starts = _chapters[chapter];
+    while (starts.needs(position.offset)) {
+      final content = _chapter(chapter);
+      final pass = _Pass(this, content, starts, starts.last);
+      while (!pass.done) {
+        pass.step();
+      }
+      starts.record(starts.last, pass.offset, content.length);
+    }
+    return BookPosition(chapter, starts.at(position.offset));
+  }
 
-  /// Null at the start of the book.
-  BookPosition? previous(PageLayout page);
+  Future<BookPosition> pageStartAsync(BookPosition position) async {
+    if (_disposed) return BookPosition.start;
+    final chapter = position.chapter;
+    final content = _chapter(chapter);
+    final starts = _chapters[chapter];
+    await _prepare(starts, content);
+    if (_disposed) return BookPosition.start;
+    await _count(starts, content, position.offset, _Slice(), () => _disposed);
+    if (_disposed) return BookPosition.start;
+    return BookPosition(chapter, starts.at(position.offset));
+  }
 
-  BookPosition resolve(LinkTarget target);
+  Future<void> _count(
+    _Starts starts,
+    Chapter content,
+    int until,
+    _Slice slice,
+    bool Function() stop,
+  ) async {
+    while (starts.needs(until)) {
+      final start = starts.last;
+      final pass = _Pass(this, content, starts, start);
+      while (!pass.done) {
+        if (slice.expired) {
+          await slice.yieldNow();
+          if (stop()) return;
+          if (starts.last != start || starts.complete) break;
+        }
+        pass.step();
+      }
+      if (pass.done) starts.record(start, pass.offset, content.length);
+    }
+  }
+
+  BookPosition? next(PageLayout page) {
+    if (page.end < page._content.length) {
+      return BookPosition(page.chapter, page.end);
+    }
+    if (page.chapter + 1 >= book.chapterCount) return null;
+    return BookPosition(page.chapter + 1, 0);
+  }
+
+  BookPosition? previous(PageLayout page) {
+    if (page.start > 0) {
+      return pageStart(BookPosition(page.chapter, page.start - 1));
+    }
+    if (page.chapter == 0) return null;
+    return pageStart(BookPosition(page.chapter - 1, 0x7fffffff));
+  }
+
+  BookPosition resolve(LinkTarget target) {
+    final id = target.anchor;
+    return BookPosition(
+      target.chapter,
+      id == null ? 0 : _chapter(target.chapter).anchors[id] ?? 0,
+    );
+  }
+
+  Size _imageSize(InlineImage image, double width, {bool cover = false}) {
+    final raw = book.imageSize(image.path);
+    final w = raw?.$1.toDouble() ?? image.width ?? style.fontSize;
+    final h = raw?.$2.toDouble() ?? image.height ?? style.fontSize;
+    if (w <= 0 || h <= 0) return Size.zero;
+    var scale = min(width / w, style.size.height / h);
+    if (!cover) {
+      if (image.width == null && image.height == null) scale = min(1.0, scale);
+      if (image.width != null) scale = min(scale, image.width! / w);
+      if (image.height != null) scale = min(scale, image.height! / h);
+    }
+    return Size(w * scale, h * scale);
+  }
+
+  void dispose() {
+    _disposed = true;
+    _content = null;
+    _patterns.clear();
+    _loading.clear();
+  }
 }
 
-/// Counts the pages of the whole book while the user reads, in slices that do
-/// not delay a page turn.
-abstract interface class PageIndex implements Listenable {
-  factory PageIndex(Paginator paginator, {Uint8List? saved}) =>
-      throw UnimplementedError();
+class _Slice {
+  final _clock = Stopwatch()..start();
 
-  bool get complete;
+  bool get expired => _clock.elapsedMicroseconds >= 4800;
 
-  /// An estimate until [complete].
-  int get count;
-
-  /// From 1; an estimate until [complete].
-  int numberOf(BookPosition position);
-
-  /// The start of the page with this number, for a jump. Null until counted.
-  BookPosition? startOf(int number);
-
-  Future<void> build();
-
-  /// For the cache on disk, once [complete].
-  Uint8List save();
-
-  void dispose();
+  Future<void> yieldNow() async {
+    await Future<void>.delayed(Duration.zero);
+    _clock.reset();
+  }
 }

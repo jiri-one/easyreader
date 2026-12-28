@@ -1,0 +1,266 @@
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:easyreader/epub/model.dart';
+import 'package:easyreader/layout/page.dart';
+import 'package:easyreader/layout/page_style.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'book.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  PageLayout open(Paginator p) {
+    final page = p.page(BookPosition.start);
+    addTearDown(p.dispose);
+    addTearDown(page.dispose);
+    return page;
+  }
+
+  test(
+    'greedy breaks hold punctuation, NBSP and short Czech and Slovak words',
+    () {
+      int first(String text, double width, [String? lang]) => open(
+        pages(Blocks()..add(text), width: width, height: 10, language: lang),
+      ).end;
+
+      expect(first('abc d efg', 50), 6);
+      expect(first('abc d\u00a0efg', 50), 4);
+      expect(first('abc d\u200befg', 50), 6);
+      expect(first('abc-def', 50), 4);
+      expect(first('abc—def', 50), 4);
+      expect(first('abc\nxyz', 50), 4);
+      expect(first('abcdefghijkl', 50), 5);
+      expect(first('abcdef.gh', 60), 5);
+      expect(first('一二三，四', 30), 2);
+      for (final language in ['cs', 'sk', 'cs-cz', 'sk-sk']) {
+        for (final letter in 'ksvzouaiKSVZOUAI'.split('')) {
+          expect(first('abc $letter def', 50, language), 4);
+        }
+      }
+    },
+  );
+
+  test(
+    'hyphen belongs to the displayed prefix and never to selected text',
+    () async {
+      final p = pages(
+        Blocks()..add('an afternoon'),
+        width: 70,
+        height: 10,
+        language: 'en',
+      );
+      await p.pageStartAsync(BookPosition.start);
+      final first = open(p);
+      expect(first.end, 5);
+      expect(first.boxes(range(3, 5)).single.width, closeTo(30, 0.01));
+      expect(first.text(first.wordAt(const Offset(45, 5))!), 'afternoon');
+      final second = p.page(p.next(first)!);
+      addTearDown(second.dispose);
+      expect(second.text(second.wordAt(const Offset(5, 5))!), 'afternoon');
+    },
+  );
+
+  test('block margins collapse and disappear on a new page', () {
+    final b = Blocks()
+      ..add('abc', style: const BlockStyle(top: 2, bottom: 0.8))
+      ..add('def', style: const BlockStyle(top: 1.2, bottom: 3))
+      ..add('ghi', style: const BlockStyle(top: 2));
+    final p = pages(b, height: 40);
+    final page = open(p);
+    expect(page.boxes(range(0, 7)), [
+      rectMoreOrLessEquals(const Rect.fromLTWH(0, 0, 30, 10), epsilon: 0.01),
+      rectMoreOrLessEquals(const Rect.fromLTWH(0, 22, 30, 10), epsilon: 0.01),
+    ]);
+    expect(page.end, 8);
+    final next = p.page(p.next(page)!);
+    addTearDown(next.dispose);
+    expect(next.boxes(range(8, 11)).single.top, 0);
+  });
+
+  test('keep heading with next line and honor explicit page breaks', () {
+    final b = Blocks()
+      ..add('body')
+      ..add('title', style: const BlockStyle(keepWithNext: true))
+      ..add('intro')
+      ..add('again', style: const BlockStyle(breakBefore: true));
+    final p = pages(b, height: 20);
+    final first = open(p);
+    expect(first.end, 5);
+    final second = p.page(p.next(first)!);
+    addTearDown(second.dispose);
+    expect(second.end, 17);
+    final large = open(pages(b));
+    expect(large.end, 17);
+    expect(large.boxes(range(0, 22)).length, 3);
+  });
+
+  test(
+    'indent, side margins, centered and end alignment, preformatted spaces',
+    () {
+      final b = Blocks()
+        ..add('abc def', style: const BlockStyle(indent: 1, left: 1, right: 2))
+        ..add('line', style: const BlockStyle(align: BlockAlign.center))
+        ..add('line', style: const BlockStyle(align: BlockAlign.end, right: 1))
+        ..add('  x', style: const BlockStyle(preformatted: true));
+      final page = open(pages(b));
+      expect(page.boxes(range(0, 7)).map((r) => r.left), [20, 10]);
+      expect(page.boxes(range(8, 12)).single.left, closeTo(30, 0.01));
+      expect(page.boxes(range(13, 17)).single.left, closeTo(50, 0.01));
+      expect(page.boxes(range(20, 21)).single.left, closeTo(20, 0.01));
+    },
+  );
+
+  test('only ordinary non-final lines justify, within the stretch limit', () {
+    final b = Blocks()..add('abc def abc def\nxyz uvw');
+    final page = open(pages(b, width: 72));
+    final boxes = page.boxes(range(0, 23));
+    expect(boxes.map((b) => b.width.round()), [72, 70, 70]);
+    expect(
+      open(pages(b, width: 75)).boxes(range(0, 7)).single.width,
+      closeTo(70, 0.01),
+    );
+    expect(
+      open(pages(b, width: 72, justify: false)).boxes(range(0, 7)).single.width,
+      closeTo(70, 0.01),
+    );
+  });
+
+  test('links and whole words are addressed in chapter positions', () {
+    const link = LinkTarget(0, 'n');
+    final b = Blocks()
+      ..add('one')
+      ..add(
+        'a two’s!',
+        language: 'sk',
+        runs: const [
+          TextRun(2, InlineStyle()),
+          TextRun(7, InlineStyle(link: link, underline: true)),
+          TextRun(8, InlineStyle()),
+        ],
+      );
+    final page = open(pages(b, language: 'cs'));
+    expect(page.wordAt(const Offset(15, 15)), isNull);
+    expect(page.wordAt(const Offset(15, 5)), range(0, 3));
+    expect(page.wordAt(const Offset(50, 15)), range(6, 11));
+    expect(page.wordAt(const Offset(400, 200), nearest: true), range(6, 11));
+    expect(page.linkAt(const Offset(40, 15)), link);
+    expect(page.linkAt(const Offset(75, 15)), isNull);
+    expect(page.linkAt(const Offset(75, 15), slop: 6), link);
+    expect(page.languageAt(0), 'cs');
+    expect(page.languageAt(8), 'sk');
+    expect(page.text(range(0, 11)), 'one\na two’s');
+    expect(page.boxes(range(0, 11)), [
+      rectMoreOrLessEquals(const Rect.fromLTWH(0, 0, 30, 10), epsilon: 0.01),
+      rectMoreOrLessEquals(const Rect.fromLTWH(0, 10, 70, 10), epsilon: 0.01),
+    ]);
+  });
+
+  test(
+    'small caps, superscript and subscript leave the line box unchanged',
+    () {
+      final b = Blocks()
+        ..add(
+          'aAb2b3',
+          runs: const [
+            TextRun(3, InlineStyle(smallCaps: true)),
+            TextRun(4, InlineStyle(shift: TextShift.superscript)),
+            TextRun(5, InlineStyle(strikethrough: true)),
+            TextRun(6, InlineStyle(shift: TextShift.subscript)),
+          ],
+        );
+      final page = open(pages(b));
+      expect(
+        page.boxes(range(0, 6)).single,
+        rectMoreOrLessEquals(const Rect.fromLTWH(0, 0, 50, 10), epsilon: 0.01),
+      );
+      expect(page.text(range(0, 6)), 'aAb2b3');
+    },
+  );
+
+  test('emergency breaks preserve grapheme clusters', () {
+    final b = Blocks()..add('a\u0301b🪴👨‍👩‍👧‍👦');
+    final p = pages(b, width: 10, height: 10);
+    final first = open(p);
+    final ends = [first.end];
+    var next = p.next(first);
+    while (next != null) {
+      final page = p.page(next);
+      ends.add(page.end);
+      next = p.next(page);
+      page.dispose();
+    }
+    expect(ends, [2, 3, 5, b.end]);
+  });
+
+  test('adjacent words invert with the entire space and line box', () async {
+    final page = open(pages(Blocks()..add('one two')));
+    final pixels = await snapshot(page, selection: range(0, 7));
+    expect(pixels.getUint8(4 * 35), 0);
+    expect(pixels.getUint8(4 * (900 + 35)), 0);
+    expect(pixels.getUint8(4 * (1000 + 35)), 255);
+    expect(pixels.getUint8(4 * (500 + 5)), 255);
+  });
+
+  test(
+    'cover and inline pictures preserve aspect ratio and fit their boxes',
+    () async {
+      final recorder = PictureRecorder();
+      Canvas(recorder).drawColor(const Color(0xff000000), BlendMode.src);
+      final picture = recorder.endRecording();
+      final bitmap = await picture.toImage(40, 20);
+      final bytes = await bitmap.toByteData(format: ImageByteFormat.png);
+      picture.dispose();
+      bitmap.dispose();
+      const image = InlineImage('image', width: 20, height: 30);
+      const style = PageStyle(
+        family: 'Ahem',
+        fontSize: 10,
+        lineHeight: 1,
+        size: Size(100, 60),
+      );
+      PageLayout render(Chapter chapter) => open(
+        Paginator(
+          TestBook(
+            [chapter],
+            bytes: Uint8List.sublistView(bytes!),
+            dimensions: (40, 20),
+          ),
+          style,
+        ),
+      );
+      final cover = render(
+        const Chapter(blocks: [ImageBlock(0, BlockStyle(), image)]),
+      );
+      expect(cover.images, isNotNull);
+      await cover.images;
+      final pixels = await snapshot(cover);
+      expect(pixels.getUint8(4 * 450), 255);
+      expect(pixels.getUint8(4 * 550), 0);
+      expect(pixels.getUint8(4 * 5499), 0);
+      expect(pixels.getUint8(4 * 5500), 255);
+      final b = Blocks()..add('a\ufffcb', images: {1: image});
+      final inline = render(b.chapter);
+      await inline.images;
+      expect(inline.boxes(range(2, 3)).single.left, closeTo(30, 0.01));
+      final pending = render(b.chapter);
+      pending.dispose();
+      await pending.images;
+    },
+  );
+}
+
+Future<ByteData> snapshot(
+  PageLayout page, {
+  TextRange selection = TextRange.empty,
+}) async {
+  final recorder = PictureRecorder();
+  page.paint(Canvas(recorder), selection: selection);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(100, 60);
+  final pixels = await image.toByteData();
+  image.dispose();
+  picture.dispose();
+  return pixels!;
+}
