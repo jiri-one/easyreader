@@ -44,7 +44,8 @@ static FlValue* font_families() {
   auto* fonts = FcFontList(nullptr, filter, fields);
   for (int i = 0; i < fonts->nfont; ++i) {
     FcChar8* name;
-    if (FcPatternGetString(fonts->fonts[i], FC_FAMILY, 0, &name) == FcResultMatch) {
+    if (FcPatternGetString(fonts->fonts[i], FC_FAMILY, 0, &name) ==
+        FcResultMatch) {
       fl_value_append_take(names,
                            fl_value_new_string(reinterpret_cast<char*>(name)));
     }
@@ -105,11 +106,15 @@ static void handle_call(FlMethodChannel*, FlMethodCall* call,
   fl_method_call_respond_success(call, result, nullptr);
 }
 
+static bool normal_size(GtkWidget* widget) {
+  const auto state = gdk_window_get_state(gtk_widget_get_window(widget));
+  return !(state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN));
+}
+
 static gboolean remember_size(GtkWidget* widget, GdkEventConfigure* event,
                               gpointer data) {
   auto* self = MY_APPLICATION(data);
-  const auto state = gdk_window_get_state(gtk_widget_get_window(widget));
-  if (!(state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) {
+  if (normal_size(widget)) {
     self->width = event->width;
     self->height = event->height;
   }
@@ -118,8 +123,7 @@ static gboolean remember_size(GtkWidget* widget, GdkEventConfigure* event,
 
 static gboolean save_size(GtkWidget* widget, GdkEvent*, gpointer data) {
   auto* self = MY_APPLICATION(data);
-  const auto state = gdk_window_get_state(gtk_widget_get_window(widget));
-  if (!(state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))) {
+  if (normal_size(widget)) {
     gtk_window_get_size(GTK_WINDOW(widget), &self->width, &self->height);
   }
   g_autofree char* path = g_build_filename(self->data, "window", nullptr);
@@ -128,16 +132,17 @@ static gboolean save_size(GtkWidget* widget, GdkEvent*, gpointer data) {
   return FALSE;
 }
 
+static int edge_zone(double position, int extent) {
+  if (position < 5) return 0;
+  return position >= extent - 5 ? 2 : 1;
+}
+
 static gboolean resize_edge(GtkWidget* widget, GdkEventButton* event,
                             gpointer data) {
   if (event->button != 1) return FALSE;
-  const int column = event->x < 5 ? 0
-                     : event->x >= gtk_widget_get_allocated_width(widget) - 5
-                         ? 2
-                         : 1;
-  const int row = event->y < 5                                              ? 0
-                  : event->y >= gtk_widget_get_allocated_height(widget) - 5 ? 2
-                                                                            : 1;
+  const int column = edge_zone(event->x, gtk_widget_get_allocated_width(widget));
+  const int row = edge_zone(event->y, gtk_widget_get_allocated_height(widget));
+  // GdkWindowEdge follows the eight cells around the centre of a 3×3 grid.
   const int edge = row * 3 + column;
   if (edge == 4) return FALSE;
   gtk_window_begin_resize_drag(

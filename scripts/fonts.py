@@ -46,8 +46,9 @@ def make_font(family, axes, suffix):
         raise ValueError(f'{family} lacks {missing}')
     target = ASSETS / 'fonts' / f'{family}{suffix}.ttf'
     font.save(target)
-    print(target.name, target.stat().st_size)
-    return target.stat().st_size
+    size = target.stat().st_size
+    print(target.name, size)
+    return size
 
 
 def main():
