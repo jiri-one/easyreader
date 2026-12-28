@@ -24,19 +24,17 @@ class ReaderSelection {
   final String? bookLanguage;
   TextRange range;
   Translation? _translation;
-  bool released = false;
-  Translation? get panel => released ? _translation : null;
+  Rect? bounds;
+  Translation? get panel => bounds == null ? null : _translation;
 
   bool extend(Offset point) {
-    if (released) return false;
+    if (bounds != null) return false;
     final word = page.wordAt(point, slop: double.infinity);
     if (word == null) return false;
-    final next = TextRange(
-      start: min(word.start, anchor.start),
-      end: max(word.end, anchor.end),
-    );
-    if (range == next) return false;
-    range = next;
+    final start = min(word.start, anchor.start);
+    final end = max(word.end, anchor.end);
+    if (range.start == start && range.end == end) return false;
+    range = TextRange(start: start, end: end);
     _translation?.dispose();
     _translation = null;
     return true;
@@ -63,12 +61,10 @@ class ReaderSelection {
 
   void release() {
     _translation ??= _start();
-    released = true;
-  }
-
-  bool inLowerHalf(double height) {
     final boxes = page.boxes(range);
-    return boxes.isNotEmpty && boxes.first.top + boxes.last.bottom > height;
+    bounds = boxes.isEmpty
+        ? Rect.zero
+        : boxes.first.expandToInclude(boxes.last);
   }
 
   void dispose() => _translation?.dispose();

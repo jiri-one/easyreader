@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easyreader/core/units.dart';
 import 'package:easyreader/platform/host.dart';
+import 'package:easyreader/reader/reader_gestures.dart';
 import 'package:easyreader/translate/easydict.dart';
 import 'package:easyreader/reader/reader_menu.dart';
 import 'package:easyreader/reader/reader_page.dart';
@@ -211,6 +212,51 @@ void main() {
         find.textContaining('Machine translation', findRichText: true),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'long selections stay visible above or below a paged translation',
+    (tester) async {
+      final s = Screen(TestReader(text: 'word\n' * 24));
+      await s.show(tester);
+      for (final (first, last) in [(0, 15), (9, 20), (0, 23)]) {
+        final gesture = await tester.startGesture(
+          s.point(last * 5, last * 5 + 4),
+        );
+        await tester.pump(wait);
+        await gesture.moveTo(s.point(first * 5, first * 5 + 4));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        final panel = tester.getRect(find.byType(TranslationPanel));
+        final book = tester.renderObject<RenderBox>(
+          find.descendant(
+            of: find.byType(ReaderGestures).first,
+            matching: find.byType(CustomPaint),
+          ),
+        );
+        final selection = TextRange(start: first * 5, end: last * 5 + 4);
+        expect(s.page.selection, selection);
+        for (final box in s.page.boxes(selection)) {
+          final visible = Rect.fromPoints(
+            book.localToGlobal(box.topLeft),
+            book.localToGlobal(box.bottomRight),
+          );
+          expect(panel.overlaps(visible), isFalse);
+        }
+        await tester.longPressAt(
+          book.localToGlobal(s.page.boxes(selection).first.center),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TranslationPanel), findsOneWidget);
+        expect(
+          s.page.selection,
+          TextRange(start: first * 5, end: first * 5 + 4),
+        );
+        await tester.tapAt(left);
+        await tester.pumpAndSettle();
+        expect(find.byType(TranslationPanel), findsNothing);
+      }
     },
   );
 
