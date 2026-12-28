@@ -36,6 +36,22 @@ void main() {
     expect(store.last?.path, 'moved.epub');
   });
 
+  test('a history that could not be read at first keeps its positions', () {
+    open()
+      ..save(record('a', 'a.epub', 0.1))
+      ..save(record('b', 'b.epub', 0.2));
+    File(path).renameSync('$path.away');
+    final obstacle = Directory(path)..createSync();
+    final store = open();
+    expect([store.last, store.byPath('a.epub')], [null, null]);
+    obstacle.deleteSync();
+    File('$path.away').renameSync(path);
+    expect(store.byId('a')?.progress, 0.1);
+    store.save(record('c', 'c.epub', 0.3));
+    expect(open().byPath('b.epub')?.progress, 0.2);
+    expect(open().last?.id, 'c');
+  });
+
   test('one bad record harms neither the others nor the next save', () {
     File(path).writeAsStringSync('''{
       "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5},

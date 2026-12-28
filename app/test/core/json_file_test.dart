@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:easyreader/core/json_file.dart';
@@ -19,16 +20,17 @@ void main() {
     expect(file.parent.listSync(), hasLength(1));
   });
 
-  for (final content in ['{"a": 1', '[1]', '']) {
+  for (final content in ['{"a": 1', '[1]', '', '{"a": "\xff"}']) {
     test('a damaged file "$content" survives the next write', () {
-      file.writeAsStringSync(content);
+      file.writeAsBytesSync(latin1.encode(content));
       expect(JsonFile(file.path).read(), isEmpty);
       JsonFile(file.path).write({'b': 2});
-      expect(File('${file.path}.bad1').readAsStringSync(), content);
+      final bad = File('${file.path}.bad1');
+      expect(latin1.decode(bad.readAsBytesSync()), content);
       expect(JsonFile(file.path).read(), {'b': 2});
       file.writeAsStringSync('again');
       expect(JsonFile(file.path).read(), isEmpty);
-      expect(File('${file.path}.bad1').readAsStringSync(), content);
+      expect(latin1.decode(bad.readAsBytesSync()), content);
       expect(File('${file.path}.bad2').readAsStringSync(), 'again');
     });
   }
@@ -38,13 +40,13 @@ void main() {
     file.renameSync('${file.path}.away');
     final obstacle = Directory(file.path)..createSync();
     final data = JsonFile(file.path);
-    expect(data.read(), isEmpty);
+    expect(data.read(), isNull);
     obstacle.deleteSync();
     File('${file.path}.away').renameSync(file.path);
     data
       ..write({'b': 3})
       ..write({'b': 3, 'c': 4});
-    final saved = JsonFile(file.path).read();
+    final saved = JsonFile(file.path).read()!;
     expect(saved, {'a': 1, 'b': 3, 'c': 4});
     expect(saved.keys, ['a', 'b', 'c']);
   });
@@ -53,7 +55,7 @@ void main() {
     file.writeAsStringSync('{"b": 2}');
     Process.runSync('chmod', ['000', file.path]);
     final data = JsonFile(file.path);
-    expect(data.read(), isEmpty);
+    expect(data.read(), isNull);
     data.write({'a': 1});
     expect(File('${file.path}.bad1').existsSync(), isTrue);
     expect(JsonFile(file.path).read(), {'a': 1});

@@ -24,7 +24,16 @@ class BookRecord {
 
 class BookStore {
   BookStore(this._file) {
-    for (final MapEntry(:key, :value) in _file.read().entries) {
+    _load();
+  }
+
+  // Runs again before every use until the history can be read.
+  void _load() {
+    if (_loaded) return;
+    final records = _file.read();
+    if (records == null) return;
+    _loaded = true;
+    for (final MapEntry(:key, :value) in records.entries) {
       if (value
           case {
             'path': final String path,
@@ -45,17 +54,28 @@ class BookStore {
   }
 
   final JsonFile _file;
+  bool _loaded = false;
   // In the order of saving, so a changed clock cannot mix up the last book.
   final _byId = <String, BookRecord>{};
   final _byPath = <String, BookRecord>{};
 
-  BookRecord? byId(String id) => _byId[id];
+  BookRecord? byId(String id) {
+    _load();
+    return _byId[id];
+  }
 
-  BookRecord? byPath(String path) => _byPath[path];
+  BookRecord? byPath(String path) {
+    _load();
+    return _byPath[path];
+  }
 
-  BookRecord? get last => _byId.values.lastOrNull;
+  BookRecord? get last {
+    _load();
+    return _byId.values.lastOrNull;
+  }
 
   void save(BookRecord record) {
+    _load();
     final old = _byId.remove(record.id);
     if (old != null && _byPath[old.path] == old) _byPath.remove(old.path);
     _byId[record.id] = _byPath[record.path] = record;

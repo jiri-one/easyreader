@@ -10,12 +10,15 @@ class JsonFile {
   // Found on disk only after the first read had failed.
   var _late = <String, Object?>{};
 
-  Map<String, Object?> read() {
+  /// Null while an existing file cannot be read.
+  Map<String, Object?>? read() {
     try {
-      return _load();
+      final value = _load();
+      _unread = false;
+      return value;
     } on FileSystemException {
       _unread = true;
-      return {};
+      return null;
     }
   }
 
@@ -28,7 +31,7 @@ class JsonFile {
     }
     try {
       final value = jsonDecode(
-        utf8.decode(bytes, allowMalformed: true),
+        utf8.decode(bytes),
         // JSON can overflow to infinity, but cannot store it.
         reviver: (_, value) => value is double && value.isInfinite
             ? value.sign * double.maxFinite

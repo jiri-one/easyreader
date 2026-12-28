@@ -61,7 +61,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "initialBook" -> {
                     started = true
-                    books.removeImports(call.arguments())
+                    call.arguments<String>()?.let(books::removeImports)
                     open(launch, result)
                     launch = null
                 }

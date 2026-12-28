@@ -7,7 +7,7 @@ import 'json_file.dart';
 typedef _Range = ({double min, double max, double step});
 
 class Settings extends ChangeNotifier {
-  Settings(this._file) : _values = _file.read();
+  Settings(this._file) : _values = _file.read() ?? {};
 
   static const fontSizes = (min: 6.0, max: 40.0, step: 0.5);
   static const lineHeights = (min: 1.0, max: 2.0, step: 0.05);
