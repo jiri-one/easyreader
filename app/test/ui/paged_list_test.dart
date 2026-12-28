@@ -1,3 +1,5 @@
+import 'package:easyreader/ui/button.dart';
+import 'package:easyreader/ui/header.dart';
 import 'package:easyreader/ui/paged_list.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +44,72 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pump();
     expect(find.text('1/2'), findsOneWidget);
+  });
+
+  testWidgets('separate turns before paint count, held repeats merge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(list(31));
+    await tester.pump();
+    const key = LogicalKeyboardKey.pageDown;
+    await tester.sendKeyEvent(key);
+    await tester.sendKeyDownEvent(key);
+    await tester.sendKeyRepeatEvent(key);
+    await tester.sendKeyRepeatEvent(key);
+    await tester.sendKeyUpEvent(key);
+    await tester.pump();
+    expect(find.text('3/7'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_forward));
+    await tester.tap(find.byIcon(Icons.arrow_forward));
+    await tester.pump();
+    expect(find.text('5/7'), findsOneWidget);
+  });
+
+  testWidgets('a swipe can consist of one move', (tester) async {
+    await tester.pumpWidget(list(11, open: (_) => fail('Tapped a row')));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(PagedList)),
+    );
+    await g.moveBy(
+      const Offset(-130, 0),
+      timeStamp: const Duration(milliseconds: 100),
+    );
+    await g.up(timeStamp: const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(find.text('2/3'), findsOneWidget);
+  });
+
+  testWidgets('a header button keeps Enter and lets page keys through', (
+    tester,
+  ) async {
+    var pressed = false;
+    await tester.pumpWidget(
+      testApp(
+        Screen(
+          title: 'Books',
+          actions: [
+            EinkButton(
+              onPressed: () => pressed = true,
+              child: const Text('Gear'),
+            ),
+          ],
+          child: PagedList(
+            itemCount: 70,
+            itemBuilder: (_, i) => Text('Row $i'),
+            onOpen: (_) => fail('Opened a row instead of the header action'),
+          ),
+        ),
+      ),
+    );
+    final gear = Focus.of(tester.element(find.text('Gear')));
+    gear.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    expect(find.text('Row 0'), findsNothing);
+    expect(gear.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(pressed, isTrue);
   });
 
   testWidgets('swipes and wheel move once in both directions', (tester) async {

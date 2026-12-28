@@ -55,7 +55,7 @@ class WindowButtons extends StatelessWidget {
   }
 }
 
-class Screen extends StatelessWidget {
+class Screen extends StatefulWidget {
   const Screen({
     super.key,
     required this.title,
@@ -68,6 +68,13 @@ class Screen extends StatelessWidget {
   final Widget child;
   final List<Widget> actions;
   final bool back;
+
+  @override
+  State<Screen> createState() => ScreenState();
+}
+
+class ScreenState extends State<Screen> {
+  FocusOnKeyEventCallback? pageKeys;
 
   @override
   Widget build(BuildContext context) {
@@ -85,13 +92,15 @@ class Screen extends StatelessWidget {
           child: FocusScope(
             autofocus: true,
             skipTraversal: true,
+            onKeyEvent: (node, event) =>
+                pageKeys?.call(node, event) ?? KeyEventResult.ignored,
             child: Column(
               children: [
                 SizedBox(
                   height: 54,
                   child: Row(
                     children: [
-                      if (back)
+                      if (widget.back)
                         EinkIcon(
                           icon: Icons.arrow_back,
                           label: s.back,
@@ -104,7 +113,7 @@ class Screen extends StatelessWidget {
                             child: Align(
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                title,
+                                widget.title,
                                 style: Theme.of(context).textTheme.titleLarge,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -113,13 +122,13 @@ class Screen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      ...actions,
+                      ...widget.actions,
                       const WindowButtons(),
                     ],
                   ),
                 ),
                 const Divider(),
-                Expanded(child: child),
+                Expanded(child: widget.child),
               ],
             ),
           ),

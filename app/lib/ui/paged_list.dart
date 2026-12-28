@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'button.dart';
+import 'header.dart';
 import 'page_direction.dart';
 
 class PagedList extends StatefulWidget {
@@ -97,20 +98,43 @@ class PageTurns extends StatefulWidget {
 }
 
 class _PageTurnsState extends State<PageTurns> {
+  late final _screen = context.findAncestorStateOfType<ScreenState>();
+  late int _page = widget.page;
   Offset _drag = Offset.zero;
 
+  @override
+  void initState() {
+    super.initState();
+    _screen?.pageKeys = _key;
+  }
+
+  @override
+  void dispose() {
+    if (_screen?.pageKeys == _key) _screen?.pageKeys = null;
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(PageTurns oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _page = widget.page;
+  }
+
   void _turn(int next) {
-    if (next != widget.page && next >= 0 && next < widget.pageCount) {
+    if (next != _page && next >= 0 && next < widget.pageCount) {
+      _page = next;
       widget.onPage(next);
     }
   }
 
-  void _move(bool forward) => _turn(widget.page + (forward ? 1 : -1));
+  void _move(bool forward) => _turn(_page + (forward ? 1 : -1));
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (pageKeyDirection(event.logicalKey) case final direction?) {
-      _turn(widget.page + direction);
+      if (event is! KeyRepeatEvent || _page == widget.page) {
+        _turn(_page + direction);
+      }
       return KeyEventResult.handled;
     }
     switch (event.logicalKey) {
@@ -145,6 +169,7 @@ class _PageTurnsState extends State<PageTurns> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
           onPanDown: (_) => _drag = Offset.zero,
           onPanUpdate: (details) => _drag += details.delta,
           onPanEnd: (details) {
@@ -163,11 +188,7 @@ class _PageTurnsState extends State<PageTurns> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _button(
-                        Icons.arrow_back,
-                        s.previousPage,
-                        widget.page - 1,
-                      ),
+                      _button(Icons.arrow_back, s.previousPage, -1),
                       SizedBox(
                         width: 112,
                         child: Text(
@@ -175,7 +196,7 @@ class _PageTurnsState extends State<PageTurns> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      _button(Icons.arrow_forward, s.nextPage, widget.page + 1),
+                      _button(Icons.arrow_forward, s.nextPage, 1),
                     ],
                   ),
                 ),
@@ -186,7 +207,8 @@ class _PageTurnsState extends State<PageTurns> {
     );
   }
 
-  Widget _button(IconData icon, String label, int target) {
+  Widget _button(IconData icon, String label, int direction) {
+    final target = widget.page + direction;
     final enabled = target >= 0 && target < widget.pageCount;
     return SizedBox(
       width: 84,
@@ -195,7 +217,7 @@ class _PageTurnsState extends State<PageTurns> {
         icon: icon,
         size: 30,
         label: label,
-        onPressed: enabled ? () => _turn(target) : null,
+        onPressed: enabled ? () => _turn(_page + direction) : null,
       ),
     );
   }
