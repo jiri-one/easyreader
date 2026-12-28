@@ -73,9 +73,11 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     if (next != _language) setState(() => _language = next);
   }
 
-  ReaderController _controller(String path) => ReaderController(
-    path: path,
-    openBook: EpubBook.open,
+  ReaderController _controller(String? path) => ReaderController(
+    path: path ?? '',
+    openBook: path == null
+        ? (_) => throw const EpubException('Cannot read book')
+        : EpubBook.open,
     settings: widget.settings,
     store: widget.store,
     dataDirectory: widget.folders.data,
@@ -87,7 +89,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
   }
 
-  Future<void> _openBook(String path) async {
+  Future<void> _openBook(String? path) async {
     final controller = _controller(path);
     final route = instantRoute<void>(
       (_) => _reader(controller, () => _navigator.pop()),

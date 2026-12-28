@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
@@ -18,11 +19,20 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val storage = Environment.getExternalStorageDirectory()
+    private val books by lazy { BookFiles(this, storage) }
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var host: MethodChannel
     private lateinit var dictionary: EasyDictChannel
     private var access: MethodChannel.Result? = null
     private var started = false
+    private var launch: Intent? = null
+    private var waitingForAccess: Intent? = null
+    private var request = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) launch = intent
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,7 +59,8 @@ class MainActivity : FlutterActivity() {
                 }
                 "initialBook" -> {
                     started = true
-                    open(intent, result)
+                    open(launch, result)
+                    launch = null
                 }
                 else -> result.notImplemented()
             }
@@ -65,21 +76,33 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action != Intent.ACTION_VIEW) return
         setIntent(intent)
-        if (started) open(intent)
+        if (started) open(intent) else launch = intent
     }
 
-    private fun open(intent: Intent, initial: MethodChannel.Result? = null) {
-        val uri = intent.data
-        if (intent.action != Intent.ACTION_VIEW || uri == null) {
+    private fun open(intent: Intent?, initial: MethodChannel.Result? = null) {
+        if (intent?.action != Intent.ACTION_VIEW) {
             initial?.success(null)
             return
         }
+        val id = ++request
+        val uri = intent.data
+        waitingForAccess = null
+        if (uri?.scheme == "file" && !hasAccess()) {
+            waitingForAccess = intent
+            if (initial != null) initial.success(PENDING) else requestAccess(null)
+            return
+        }
         worker.execute {
-            val path = runCatching { BookFiles(this, storage).resolve(uri) }.getOrNull()
+            val local = runCatching { uri?.let(books::local) }.getOrNull()
+            initial?.success(local ?: PENDING)
+            if (initial != null && local != null) return@execute
+            val path = local ?: runCatching {
+                if (uri?.scheme == "content") books.fromProvider(uri) else null
+            }.getOrNull()
             runOnUiThread {
-                if (initial != null) initial.success(path)
-                else if (path != null && !isDestroyed) host.invokeMethod("openBook", path)
+                if (id == request && !isDestroyed) host.invokeMethod("openBook", path)
             }
         }
     }
@@ -90,8 +113,11 @@ class MainActivity : FlutterActivity() {
         checkSelfPermission(READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun requestAccess(result: MethodChannel.Result) {
-        if (access != null || hasAccess()) return result.success(null)
+    private fun requestAccess(result: MethodChannel.Result?) {
+        if (access != null || hasAccess()) {
+            result?.success(null)
+            return
+        }
         access = result
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -106,13 +132,14 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: RuntimeException) {
             access = null
-            result.error("unavailable", null, null)
+            if (result != null) result.error("unavailable", null, null)
+            else host.invokeMethod("openBook", null)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) finishAccess()
+        finishAccess()
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
@@ -123,6 +150,7 @@ class MainActivity : FlutterActivity() {
     private fun finishAccess() {
         access?.success(null)
         access = null
+        waitingForAccess?.let { if (hasAccess()) open(it) }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -146,5 +174,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val FILE_ACCESS = 701
+        val PENDING = mapOf("pending" to true)
     }
 }

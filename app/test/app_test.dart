@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:easyreader/app.dart';
 import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
+import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/library/book_store.dart';
 import 'package:easyreader/main.dart' as reader;
 import 'package:easyreader/platform/host.dart';
@@ -50,30 +51,68 @@ EasyReaderApp _app(
   initialBook: initialBook,
 );
 
+const _channel = MethodChannel('easyreader/host');
+
+Future<EasyReaderApp> _start(
+  WidgetTester tester,
+  String root, {
+  Object? initial,
+}) async {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    _channel,
+    (call) async => switch (call.method) {
+      'folders' => {'data': root, 'books': root},
+      'fontFamilies' => ['Georgia'],
+      'initialBook' => initial,
+      _ => null,
+    },
+  );
+  addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+  await reader.main();
+  await tester.pumpAndSettle();
+  return tester.widget<EasyReaderApp>(find.byType(EasyReaderApp));
+}
+
 void main() {
   testWidgets('a missing font is replaced just for this run', (tester) async {
     final root = _folder();
     final file = JsonFile('$root/settings.json');
     Settings(file).fontFamily = 'Garamond';
-    const channel = MethodChannel('easyreader/host');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      channel,
-      (call) async => switch (call.method) {
-        'folders' => {'data': root, 'books': root},
-        'fontFamilies' => ['Georgia'],
-        _ => null,
-      },
-    );
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-    await reader.main();
-    await tester.pumpAndSettle();
-    final app = tester.widget<EasyReaderApp>(find.byType(EasyReaderApp));
+    final app = await _start(tester, root);
     expect(app.settings.fontFamily, bundledFonts.first);
     app.settings.italic = true;
     expect(Settings(file).fontFamily, 'Garamond');
     expect(await app.fonts.load('Georgia'), isTrue);
+  });
+
+  testWidgets('a pending import skips the last book and reports a read error', (
+    tester,
+  ) async {
+    final root = _folder();
+    final last = File('$root/previous.epub')..createSync();
+    BookStore(JsonFile('$root/progress.json')).save(
+      BookRecord(
+        id: 'previous',
+        path: last.path,
+        position: BookPosition.start,
+        progress: .5,
+        opened: DateTime.now(),
+      ),
+    );
+    final app = await _start(tester, root, initial: {'pending': true});
+    expect(app.initialBook, isNull);
+    await waitForFolder(tester);
+    expect(find.text('previous'), findsOneWidget);
+
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      _channel.name,
+      _channel.codec.encodeMethodCall(const MethodCall('openBook')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('This book cannot be opened.'), findsOneWidget);
+    expect(app.store.last?.path, last.path);
   });
 
   testWidgets(

@@ -37,11 +37,16 @@ class Host {
   Future<void> maximizeWindow() => _channel.invokeMethod('maximizeWindow');
   Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
 
-  Future<String?> initialBook() => _channel.invokeMethod('initialBook');
+  Future<String?> initialBook(String? last) async =>
+      switch (await _channel.invokeMethod<Object>('initialBook')) {
+        {'pending': true} => null,
+        String path => path,
+        _ => last != null && await File(last).exists() ? last : null,
+      };
 
-  void onOpenBook(void Function(String path) open) =>
+  void onOpenBook(void Function(String? path) open) =>
       _channel.setMethodCallHandler((call) async {
-        if (call.method == 'openBook') open(call.arguments as String);
+        if (call.method == 'openBook') open(call.arguments as String?);
       });
 }
 

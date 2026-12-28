@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,10 +21,7 @@ Future<void> main() async {
   if (!await fonts.load(settings.fontFamily)) {
     settings.fontFallback = bundledFonts.first;
   }
-  final last = store.last?.path;
-  final initial =
-      await host.initialBook() ??
-      (last != null && await File(last).exists() ? last : null);
+  final initial = await host.initialBook(store.last?.path);
   runApp(
     EasyReaderApp(
       host: host,
