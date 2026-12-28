@@ -22,12 +22,10 @@ import 'ui/test_app.dart';
 
 class _Host extends Host {
   late final void Function(String?) open;
-  final imports = <(String, bool)>[];
+  int dropped = 0;
 
   @override
-  Future<void> finishImport(String path, bool opened) async {
-    imports.add((path, opened));
-  }
+  Future<void> dropPendingBook() async => dropped++;
 
   @override
   void onOpenBook(void Function(String?) open) => this.open = open;
@@ -134,9 +132,10 @@ void main() {
   testWidgets(
     'language changes immediately and fits the Leaf2 with system bars',
     (tester) async {
-      tester.view.physicalSize = const Size(674, 896);
-      tester.view.devicePixelRatio = 1;
-      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      // BOOX gives apps 350 dpi instead of the real 300.
+      tester.view.physicalSize = const Size(1264, 1680);
+      tester.view.devicePixelRatio = 350 / 160;
+      tester.view.padding = const FakeViewPadding(top: 86);
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -205,9 +204,7 @@ void main() {
     expect(locales, ['cs', 'en', 'cs', 'en']);
   });
 
-  testWidgets('only a working import can replace the last copy', (
-    tester,
-  ) async {
+  testWidgets('only a book that opens becomes the last one', (tester) async {
     final book = _book();
     final root = book.parent.path;
     final host = _Host();
@@ -218,16 +215,18 @@ void main() {
       ..hintShown = true;
     await tester.pumpWidget(app);
     await waitForFolder(tester);
-    final imports = Directory('$root/imports')..createSync();
-    final copy = book.copySync('${imports.path}/copy.epub');
-    final broken = File('${imports.path}/broken.epub')..createSync();
-    host.open(copy.path);
+    host.open(book.path);
     await tester.pumpAndSettle();
-    expect(app.store.last?.path, copy.path);
-    host.open(broken.path);
+    expect(app.store.last?.path, book.path);
+    host.open((File('$root/broken.epub')..createSync()).path);
     await tester.pumpAndSettle();
-    expect(host.imports, [(copy.path, true), (broken.path, false)]);
-    expect(app.store.last?.path, copy.path);
+    expect(app.store.last?.path, book.path);
+    expect(host.dropped, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await waitForFolder(tester);
+    await tester.tap(find.text('book'));
+    expect(host.dropped, 1);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a file request replaces an open book and closes its panels', (

@@ -7,9 +7,9 @@ import android.provider.MediaStore
 import java.io.File
 import java.util.UUID
 
-class BookFiles(private val context: Context, private val storage: File) {
+class BookFiles(context: Context, private val storage: File) {
     private val resolver = context.contentResolver
-    private var imported: File? = null
+    private val imports = File(context.filesDir, "imports")
 
     fun local(uri: Uri): String? {
         if (uri.scheme == "file") return shared(uri.path)
@@ -30,32 +30,23 @@ class BookFiles(private val context: Context, private val storage: File) {
                 if (it.moveToFirst()) shared(it.getString(0))?.let { path -> return path }
             }
         }
-        val folder = File(context.filesDir, "imports").apply { mkdirs() }
+        imports.mkdirs()
         val id = UUID.randomUUID()
-        val target = File(folder, "$id.epub")
-        val pending = File(folder, "$id.new")
+        val target = File(imports, "$id.epub")
+        val pending = File(imports, "$id.new")
         try {
             resolver.openInputStream(uri)?.use { input ->
                 pending.outputStream().use { output -> input.copyTo(output) }
             } ?: return null
-            if (!pending.renameTo(target)) return null
-            imported = target
-            return target.path
+            return target.path.takeIf { pending.renameTo(target) }
         } finally {
             pending.delete()
         }
     }
 
-    fun finishImport(path: String, opened: Boolean) {
-        val book = imported?.takeIf { it.path == path } ?: return
-        imported = null
-        if (opened) {
-            book.parentFile?.listFiles()?.forEach {
-                if (it != book && it.isFile) it.delete()
-            }
-        } else {
-            book.delete()
-        }
+    // The browser does not list the copies, so only the last book can be opened again.
+    fun removeImports(last: String?) {
+        imports.listFiles()?.forEach { if (it.path != last) it.delete() }
     }
 
     private fun shared(path: String?): String? {

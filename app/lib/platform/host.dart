@@ -38,7 +38,7 @@ class Host {
   Future<void> closeWindow() => _channel.invokeMethod('closeWindow');
 
   Future<String?> initialBook(String? last) async =>
-      switch (await _channel.invokeMethod<Object>('initialBook')) {
+      switch (await _channel.invokeMethod<Object>('initialBook', last)) {
         {'pending': true} => null,
         String path => path,
         _ => last != null && await File(last).exists() ? last : null,
@@ -49,13 +49,9 @@ class Host {
         if (call.method == 'openBook') open(call.arguments as String?);
       });
 
-  Future<void> finishImport(String path, bool opened) async {
-    if (Platform.isAndroid) {
-      await _channel.invokeMethod('finishImport', {
-        'path': path,
-        'opened': opened,
-      });
-    }
+  /// Forgets a book from another app that has not arrived yet.
+  Future<void> dropPendingBook() async {
+    if (Platform.isAndroid) await _channel.invokeMethod('dropPendingBook');
   }
 }
 

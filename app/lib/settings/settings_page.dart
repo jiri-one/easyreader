@@ -183,8 +183,8 @@ class SettingsPage extends StatelessWidget {
       ),
     ];
     final rowHeight = MediaQuery.textScalerOf(context)
-        .scale(42)
-        .clamp(54.0, 100.0);
+        .scale(36)
+        .clamp(48.0, 100.0);
     return LayoutBuilder(
       builder: (context, box) {
         final preview = (box.maxHeight * .2).clamp(96.0, 160.0);

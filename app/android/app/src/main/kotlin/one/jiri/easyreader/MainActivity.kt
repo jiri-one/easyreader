@@ -21,7 +21,8 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val storage = Environment.getExternalStorageDirectory()
     private val books by lazy { BookFiles(this, storage) }
-    private val worker = Executors.newSingleThreadExecutor()
+    // A provider that hangs must not hold up other books.
+    private val worker = Executors.newCachedThreadPool()
     private lateinit var host: MethodChannel
     private lateinit var dictionary: EasyDictChannel
     private var access: MethodChannel.Result? = null
@@ -60,14 +61,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "initialBook" -> {
                     started = true
+                    books.removeImports(call.arguments())
                     open(launch, result)
                     launch = null
                 }
-                "finishImport" -> worker.execute {
-                    books.finishImport(
-                        call.argument<String>("path")!!,
-                        call.argument<Boolean>("opened")!!
-                    )
+                "dropPendingBook" -> {
+                    request++
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -110,9 +109,7 @@ class MainActivity : FlutterActivity() {
                 if (uri?.scheme == "content") books.fromProvider(uri) else null
             }.getOrNull()
             runOnUiThread {
-                if (worker.isShutdown) return@runOnUiThread
-                if (id == request) host.invokeMethod("openBook", path)
-                else if (path != null) worker.execute { books.finishImport(path, false) }
+                if (id == request && !worker.isShutdown) host.invokeMethod("openBook", path)
             }
         }
     }
