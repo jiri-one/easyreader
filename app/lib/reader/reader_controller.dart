@@ -291,13 +291,7 @@ class ReaderController extends ChangeNotifier {
     if (id == null) return;
     try {
       store.save(
-        BookRecord(
-          id: id,
-          path: path,
-          position: _position,
-          progress: progress,
-          opened: DateTime.now(),
-        ),
+        BookRecord(id: id, path: path, position: _position, progress: progress),
       );
       _unsavedBookId = null;
     } on FileSystemException {

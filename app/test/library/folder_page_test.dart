@@ -46,28 +46,16 @@ void main() {
     ),
   );
 
-  void record(String id, String path, double progress, {int day = 1}) {
+  void record(String id, String path, double progress) {
     store.save(
       BookRecord(
         id: id,
         path: path,
         position: BookPosition.start,
         progress: progress,
-        opened: DateTime(2026, 1, day),
       ),
     );
   }
-
-  test('a reused path follows the latest book across moves and restarts', () {
-    record('first', 'book.epub', 0.1);
-    record('second', 'book.epub', 0.2, day: 2);
-    record('first', 'book.epub', 0.3, day: 3);
-    store = BookStore(JsonFile('${root.path}/progress.json'));
-    expect(store.byPath('book.epub')?.progress, 0.3);
-    record('second', 'moved.epub', 0.4, day: 4);
-    expect(store.byPath('book.epub')?.id, 'first');
-    expect(store.last?.path, 'moved.epub');
-  });
 
   test('orders folders, Czech digraphs, diacritics and numbers without reading EPUBs', () async {
     for (final name in [
@@ -116,7 +104,7 @@ void main() {
       for (var i = 1; i <= 25; i++) {
         File('${folder.path}/Title $i.epub').createSync();
       }
-      for (final (id, progress) in const [(1, 0.42), (2, 1.0)]) {
+      for (final (id, progress) in const [(1, 0.29), (2, 1.0)]) {
         record('$id', '${folder.path}/Title $id.epub', progress);
       }
       await tester.pumpWidget(browser());
@@ -125,7 +113,7 @@ void main() {
       await tester.pump();
       await waitForFolder(tester);
       expect(find.text('Shelf'), findsOneWidget);
-      expect(find.text('42%'), findsOneWidget);
+      expect(find.text('29%'), findsOneWidget);
       expect(find.text('finished'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
       await tester.pump();

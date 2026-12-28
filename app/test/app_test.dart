@@ -114,7 +114,6 @@ void main() {
         path: last.path,
         position: BookPosition.start,
         progress: .5,
-        opened: DateTime.now(),
       ),
     );
     final app = await _start(tester, root, initial: {'pending': true});

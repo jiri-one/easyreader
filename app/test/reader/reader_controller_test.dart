@@ -301,7 +301,6 @@ void main() {
           path: file.path,
           position: BookPosition.start,
           progress: .1,
-          opened: DateTime.now(),
         ),
       );
       cache.write('two', normal, Uint8List.fromList([12]));

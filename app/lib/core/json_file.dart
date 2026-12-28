@@ -7,14 +7,22 @@ class JsonFile {
   final File _file;
 
   Map<String, Object?> read() {
+    if (!_file.existsSync()) return {};
     try {
       final value = jsonDecode(_file.readAsStringSync());
-      return value is Map<String, Object?> ? value : {};
+      if (value is Map<String, Object?>) return value;
     } on FileSystemException {
-      return {};
+      // Handled below.
     } on FormatException {
-      return {};
+      // Handled below.
     }
+    try {
+      // The next write must not replace data that could not be read.
+      _file.renameSync('${_file.path}.bad');
+    } on FileSystemException {
+      // A folder that refuses this refuses the write too.
+    }
+    return {};
   }
 
   void write(Map<String, Object?> value) {

@@ -292,7 +292,7 @@ class _Row extends StatelessWidget {
               spacing: 4,
               children: [
                 Text(
-                  '${(value * 100).floor().clamp(0, 99)}%',
+                  '${(value * 100 + 1e-6).floor().clamp(0, 99)}%',
                   style: const TextStyle(fontSize: 15),
                 ),
                 Container(
