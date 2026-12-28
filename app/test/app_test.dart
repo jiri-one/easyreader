@@ -21,10 +21,16 @@ import 'translate/fake_dictionary.dart';
 import 'ui/test_app.dart';
 
 class _Host extends Host {
-  late final void Function(String) open;
+  late final void Function(String?) open;
+  final imports = <(String, bool)>[];
 
   @override
-  void onOpenBook(void Function(String) open) => this.open = open;
+  Future<void> finishImport(String path, bool opened) async {
+    imports.add((path, opened));
+  }
+
+  @override
+  void onOpenBook(void Function(String?) open) => this.open = open;
 
   @override
   Future<bool> hasFileAccess() async => true;
@@ -50,6 +56,17 @@ EasyReaderApp _app(
   easyDict: dictionary ?? FakeDictionary(),
   initialBook: initialBook,
 );
+
+File _book() => archive({
+  'mimetype': 'application/epub+zip',
+  'META-INF/container.xml': '<rootfile full-path="package.opf"/>',
+  'package.opf': '''
+        <package><metadata><title>First title</title></metadata>
+          <manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest>
+          <spine><itemref idref="a"/></spine>
+        </package>''',
+  'a.xhtml': '<html><body><p>The first page</p></body></html>',
+});
 
 const _channel = MethodChannel('easyreader/host');
 
@@ -189,19 +206,35 @@ void main() {
     expect(locales, ['cs', 'en', 'cs', 'en']);
   });
 
+  testWidgets('only a working import can replace the last copy', (
+    tester,
+  ) async {
+    final book = _book();
+    final root = book.parent.path;
+    final host = _Host();
+    final app = _app(root, host);
+    app.settings
+      ..hyphenate = false
+      ..showClock = false
+      ..hintShown = true;
+    await tester.pumpWidget(app);
+    await waitForFolder(tester);
+    final imports = Directory('$root/imports')..createSync();
+    final copy = book.copySync('${imports.path}/copy.epub');
+    final broken = File('${imports.path}/broken.epub')..createSync();
+    host.open(copy.path);
+    await tester.pumpAndSettle();
+    expect(app.store.last?.path, copy.path);
+    host.open(broken.path);
+    await tester.pumpAndSettle();
+    expect(host.imports, [(copy.path, true), (broken.path, false)]);
+    expect(app.store.last?.path, copy.path);
+  });
+
   testWidgets('a file request replaces an open book and closes its panels', (
     tester,
   ) async {
-    final book = archive({
-      'mimetype': 'application/epub+zip',
-      'META-INF/container.xml': '<rootfile full-path="package.opf"/>',
-      'package.opf': '''
-        <package><metadata><title>First title</title></metadata>
-          <manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest>
-          <spine><itemref idref="a"/></spine>
-        </package>''',
-      'a.xhtml': '<html><body><p>The first page</p></body></html>',
-    });
+    final book = _book();
     final root = book.parent.path;
     final host = _Host();
     final app = _app(root, host, initialBook: book.path);

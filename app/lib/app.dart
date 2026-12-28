@@ -73,15 +73,27 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     if (next != _language) setState(() => _language = next);
   }
 
-  ReaderController _controller(String? path) => ReaderController(
-    path: path ?? '',
-    openBook: path == null
-        ? (_) => throw const EpubException('Cannot read book')
-        : EpubBook.open,
-    settings: widget.settings,
-    store: widget.store,
-    dataDirectory: widget.folders.data,
-  );
+  ReaderController _controller(String? path) {
+    final controller = ReaderController(
+      path: path ?? '',
+      openBook: path == null
+          ? (_) => throw const EpubException('Cannot read book')
+          : EpubBook.open,
+      settings: widget.settings,
+      store: widget.store,
+      dataDirectory: widget.folders.data,
+    );
+    if (path != null && path.startsWith('${widget.folders.data}/imports/')) {
+      void finish() {
+        if (controller.page == null && controller.failure == null) return;
+        controller.removeListener(finish);
+        widget.host.finishImport(path, controller.page != null).ignore();
+      }
+
+      controller.addListener(finish);
+    }
+    return controller;
+  }
 
   void _replaceInitial(ReaderController? next) {
     final old = _initial;

@@ -48,6 +48,15 @@ class Host {
       _channel.setMethodCallHandler((call) async {
         if (call.method == 'openBook') open(call.arguments as String?);
       });
+
+  Future<void> finishImport(String path, bool opened) async {
+    if (Platform.isAndroid) {
+      await _channel.invokeMethod('finishImport', {
+        'path': path,
+        'opened': opened,
+      });
+    }
+  }
 }
 
 class HostFolders {

@@ -9,6 +9,7 @@ import java.util.UUID
 
 class BookFiles(private val context: Context, private val storage: File) {
     private val resolver = context.contentResolver
+    private var imported: File? = null
 
     fun local(uri: Uri): String? {
         if (uri.scheme == "file") return shared(uri.path)
@@ -30,16 +31,30 @@ class BookFiles(private val context: Context, private val storage: File) {
             }
         }
         val folder = File(context.filesDir, "imports").apply { mkdirs() }
-        val id = UUID.nameUUIDFromBytes(uri.toString().toByteArray())
+        val id = UUID.randomUUID()
         val target = File(folder, "$id.epub")
         val pending = File(folder, "$id.new")
         try {
             resolver.openInputStream(uri)?.use { input ->
                 pending.outputStream().use { output -> input.copyTo(output) }
             } ?: return null
-            return if (pending.renameTo(target)) target.path else null
+            if (!pending.renameTo(target)) return null
+            imported = target
+            return target.path
         } finally {
             pending.delete()
+        }
+    }
+
+    fun finishImport(path: String, opened: Boolean) {
+        val book = imported?.takeIf { it.path == path } ?: return
+        imported = null
+        if (opened) {
+            book.parentFile?.listFiles()?.forEach {
+                if (it != book && it.isFile) it.delete()
+            }
+        } else {
+            book.delete()
         }
     }
 

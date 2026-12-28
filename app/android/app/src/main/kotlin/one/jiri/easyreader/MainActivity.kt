@@ -62,6 +62,13 @@ class MainActivity : FlutterActivity() {
                     open(launch, result)
                     launch = null
                 }
+                "finishImport" -> worker.execute {
+                    books.finishImport(
+                        call.argument<String>("path")!!,
+                        call.argument<Boolean>("opened")!!
+                    )
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -102,7 +109,9 @@ class MainActivity : FlutterActivity() {
                 if (uri?.scheme == "content") books.fromProvider(uri) else null
             }.getOrNull()
             runOnUiThread {
-                if (id == request && !isDestroyed) host.invokeMethod("openBook", path)
+                if (worker.isShutdown) return@runOnUiThread
+                if (id == request) host.invokeMethod("openBook", path)
+                else if (path != null) worker.execute { books.finishImport(path, false) }
             }
         }
     }
