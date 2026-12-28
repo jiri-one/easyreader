@@ -16,7 +16,7 @@ class LicensesPage extends StatefulWidget {
 }
 
 class _LicensesPageState extends State<LicensesPage> {
-  final _packages = <String, List<LicenseEntry>>{};
+  Map<String, List<LicenseEntry>> _packages = const {};
 
   @override
   void initState() {
@@ -32,14 +32,14 @@ class _LicensesPageState extends State<LicensesPage> {
         packages.putIfAbsent(name, () => []).add(entry);
       }
     }
-    if (mounted) setState(() => _packages.addAll(packages));
+    if (mounted) setState(() => _packages = packages);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final assets = {
-      'EasyReader': 'GPL-3.0',
+      s.appTitle: 'GPL-3.0',
       for (final font in bundledFonts) font: font.replaceAll(' ', ''),
       s.hyphenation: 'Hyphenation',
     };

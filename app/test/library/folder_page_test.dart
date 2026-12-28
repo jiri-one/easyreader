@@ -21,17 +21,6 @@ class _Host extends Host {
   Future<void> requestFileAccess() async => allowed = true;
 }
 
-Future<void> _loaded(WidgetTester tester) async {
-  for (int i = 0; i < 100; i++) {
-    await tester.pump();
-    if (find.text('Loading…').evaluate().isEmpty) return;
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-  }
-  fail('Folder listing hung');
-}
-
 void main() {
   late Directory root;
   late _Host host;
@@ -131,23 +120,23 @@ void main() {
         record('$id', '${folder.path}/Title $id.epub', progress);
       }
       await tester.pumpWidget(browser());
-      await _loaded(tester);
+      await waitForFolder(tester);
       await tester.tap(find.text('Allow access to files'));
       await tester.pump();
-      await _loaded(tester);
+      await waitForFolder(tester);
       expect(find.text('Shelf'), findsOneWidget);
       expect(find.text('42%'), findsOneWidget);
       expect(find.text('finished'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
       await tester.pump();
       await tester.tap(find.text('Title 25'));
-      await _loaded(tester);
+      await waitForFolder(tester);
       expect(find.text('Title 25'), findsOneWidget);
       expect(opened, ['${folder.path}/Title 25.epub']);
       await tester.tap(find.byIcon(Icons.settings_outlined));
       expect(opened.last, 'settings');
       await tester.tap(find.byIcon(Icons.arrow_upward));
-      await _loaded(tester);
+      await waitForFolder(tester);
       expect(find.text('Shelf'), findsOneWidget);
     },
   );
@@ -161,16 +150,16 @@ void main() {
     final last = File('${root.path}/Čítanka.epub')..createSync();
     record('last', last.path, 0.72);
     await tester.pumpWidget(browser());
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('72%'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_upward), findsNothing);
     expect(find.text('Shelf 1'), findsNothing);
     await tester.tap(find.text('Shelf 26'));
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('Shelf 26'), findsOneWidget);
     expect(find.text(root.path), findsNothing);
     await tester.tap(find.byIcon(Icons.arrow_upward));
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('72%'), findsOneWidget);
   });
 
@@ -183,10 +172,10 @@ void main() {
     final last = File('${root.path}/Shelf 26/Last.epub')..createSync();
     record('last', last.path, 0.6);
     await tester.pumpWidget(browser());
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('Last'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_upward));
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('Shelf 26'), findsOneWidget);
     expect(find.text('Shelf 1'), findsNothing);
   });
@@ -196,14 +185,14 @@ void main() {
   ) async {
     final path = '${root.path}/nonexistent';
     await tester.pumpWidget(browser(path));
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('This folder no longer exists.'), findsOneWidget);
     File(path).createSync();
     await tester.tap(find.text('Try again'));
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(find.text('This folder cannot be read.'), findsOneWidget);
     await tester.pumpWidget(browser());
-    await _loaded(tester);
+    await waitForFolder(tester);
     expect(
       find.text('There are no EPUB books in this folder.'),
       findsOneWidget,
@@ -238,13 +227,13 @@ void main() {
         ),
       );
       await tester.tap(find.text('start'));
-      await _loaded(tester);
+      await waitForFolder(tester);
       await tester.tap(find.byIcon(Icons.arrow_upward));
-      await _loaded(tester);
+      await waitForFolder(tester);
       expect(find.text('Book'), findsNothing);
       expect(find.text('Test'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.arrow_upward));
-      await _loaded(tester);
+      await waitForFolder(tester);
       await tester.tap(find.text('Use this folder'));
       await tester.pumpAndSettle();
       expect(selected, root.path);

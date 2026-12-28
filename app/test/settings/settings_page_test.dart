@@ -160,26 +160,23 @@ void main() {
     },
   );
 
-  testWidgets('distinguishes an older EasyDict from a missing one', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      testApp(
-        AboutPage(
-          easyDict: _Dict(present: false),
-          host: _Host(installed: true),
+  for (final (installed, message) in [
+    (true, 'Update it'),
+    (false, 'not installed'),
+  ]) {
+    testWidgets('reports EasyDict as "$message" when status is unavailable', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testApp(
+          AboutPage(
+            easyDict: _Dict(present: false),
+            host: _Host(installed: installed),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Update it'), findsOneWidget);
-  });
-
-  testWidgets('says when EasyDict is absent', (tester) async {
-    await tester.pumpWidget(
-      testApp(AboutPage(easyDict: _Dict(present: false), host: _Host())),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('not installed'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(message), findsOneWidget);
+    });
+  }
 }

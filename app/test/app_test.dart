@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'epub/fixture.dart';
 import 'translate/fake_dictionary.dart';
+import 'ui/test_app.dart';
 
 class _Host extends Host {
   late final void Function(String) open;
@@ -154,12 +155,7 @@ void main() {
     expect(find.text('Contents'), findsNothing);
     expect(find.text('This book is no longer here.'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    for (var i = 0; i < 100 && find.text('book').evaluate().isEmpty; i++) {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-    }
+    await waitForFolder(tester);
     expect(find.byType(ReaderPage), findsNothing);
     await tester.tap(find.text('book'));
     await tester.pumpAndSettle();

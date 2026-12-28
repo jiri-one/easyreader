@@ -10,14 +10,9 @@ import '../ui/theme.dart';
 import 'licenses_page.dart';
 
 class AboutPage extends StatefulWidget {
-  const AboutPage({
-    super.key,
-    required this.easyDict,
-    this.host = const Host(),
-  });
+  const AboutPage({super.key, required this.easyDict, required this.host});
 
   final Host host;
-
   final EasyDict easyDict;
 
   @override
@@ -58,7 +53,7 @@ class _AboutPageState extends State<AboutPage> {
                 FutureBuilder(
                   future: _version,
                   builder: (_, version) => Text(
-                    'EasyReader ${version.data ?? ''}',
+                    '${s.appTitle} ${version.data ?? ''}',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
