@@ -26,20 +26,26 @@ class TranslationPanel extends StatefulWidget {
 }
 
 class TranslationPanelState extends State<TranslationPanel> {
-  int _number = 0;
+  final _page = ValueNotifier(0);
   int _count = 1;
 
   bool turn(int by) {
-    final next = (_number + by).clamp(0, _count - 1);
-    if (_number == next) return false;
-    setState(() => _number = next);
+    final next = (_page.value + by).clamp(0, _count - 1);
+    if (_page.value == next) return false;
+    _page.value = next;
     return true;
   }
 
   @override
   void didUpdateWidget(TranslationPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.translation != widget.translation) _number = 0;
+    if (oldWidget.translation != widget.translation) _page.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
   }
 
   @override
@@ -79,9 +85,7 @@ class TranslationPanelState extends State<TranslationPanel> {
     edges.add(painter.height);
     painter.dispose();
     _count = edges.length - 1;
-    _number = min(_number, _count - 1);
-    final start = edges[_number];
-    final height = min(space, edges[_number + 1] - start);
+    _page.value = min(_page.value, _count - 1);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -89,19 +93,21 @@ class TranslationPanelState extends State<TranslationPanel> {
         ReaderGestures(
           onTap: (point) => turn(point.dx < box.maxWidth / 2 ? -1 : 1),
           onTurn: turn,
-          child: SizedBox(
-            height: height,
-            width: box.maxWidth,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: -start,
-                  child: RichText(text: span),
+          child: ValueListenableBuilder(
+            valueListenable: _page,
+            child: RichText(text: span),
+            builder: (_, number, text) {
+              final start = edges[number];
+              return SizedBox(
+                height: min(space, edges[number + 1] - start),
+                width: box.maxWidth,
+                child: Stack(
+                  children: [
+                    Positioned(left: 0, right: 0, top: -start, child: text!),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ],
@@ -145,24 +151,30 @@ class TranslationPanelState extends State<TranslationPanel> {
               ),
             ),
           ),
-          if (_count > 1) ...[
-            if (width > 360)
-              EinkIcon(
-                icon: Icons.chevron_left,
-                label: s.previousPage,
-                onPressed: _number == 0 ? null : () => turn(-1),
+          if (_count > 1)
+            ValueListenableBuilder(
+              valueListenable: _page,
+              builder: (_, number, _) => Row(
+                children: [
+                  if (width > 360)
+                    EinkIcon(
+                      icon: Icons.chevron_left,
+                      label: s.previousPage,
+                      onPressed: number == 0 ? null : () => turn(-1),
+                    ),
+                  Text(
+                    '${number + 1}/$_count',
+                    style: TextStyle(fontSize: font * .85),
+                  ),
+                  if (width > 360)
+                    EinkIcon(
+                      icon: Icons.chevron_right,
+                      label: s.nextPage,
+                      onPressed: number + 1 < _count ? () => turn(1) : null,
+                    ),
+                ],
               ),
-            Text(
-              '${_number + 1}/$_count',
-              style: TextStyle(fontSize: font * .85),
             ),
-            if (width > 360)
-              EinkIcon(
-                icon: Icons.chevron_right,
-                label: s.nextPage,
-                onPressed: _number + 1 < _count ? () => turn(1) : null,
-              ),
-          ],
           if (t.failure != EasyDictFailure.notInstalled)
             if (missing && width > 400)
               EinkButton(
@@ -201,20 +213,21 @@ TextSpan _body(
   final children = <TextSpan>[];
   if (t.lookup case final lookup?) {
     for (final group in lookup.groups) {
-      final grouped = <String, List<LookupEntry>>{};
-      for (final entry in group.entries) {
-        grouped.putIfAbsent(entry.labels.join(', '), () => []).add(entry);
-      }
-      if (lookup.groups.length > 1 &&
-          grouped.isNotEmpty &&
-          (children.isNotEmpty ||
-              group.headword.toLowerCase() != t.source.toLowerCase())) {
+      if (group.entries.isEmpty) continue;
+      final repeatsTitle =
+          children.isEmpty &&
+          group.headword.toLowerCase() == t.source.toLowerCase();
+      if (lookup.groups.length > 1 && !repeatsTitle) {
         children.add(
           TextSpan(
             text: '${children.isEmpty ? '' : '\n'}${group.headword}',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         );
+      }
+      final grouped = <String, List<LookupEntry>>{};
+      for (final entry in group.entries) {
+        grouped.putIfAbsent(entry.labels.join(', '), () => []).add(entry);
       }
       for (final MapEntry(key: label, value: entries) in grouped.entries) {
         if (children.isNotEmpty) children.add(const TextSpan(text: '\n'));

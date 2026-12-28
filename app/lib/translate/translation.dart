@@ -40,13 +40,13 @@ class Translation extends ChangeNotifier {
       }
       machine = true;
       if (single) notifyListeners();
-      for (final paragraph in source.split('\n')) {
-        if (paragraph.trim().isEmpty) continue;
-        final translated = await client.translate(paragraph.trim(), from: from);
+      for (final part in source.split('\n')) {
+        final paragraph = part.trim();
+        if (paragraph.isEmpty) continue;
+        if (paragraphs.isNotEmpty) notifyListeners();
+        final translated = await client.translate(paragraph, from: from);
         if (_closed) return;
         paragraphs.add(translated);
-        notifyListeners();
-        if (_closed) return;
       }
     } on EasyDictException catch (error) {
       failure = error.failure;
@@ -67,7 +67,7 @@ class Translation extends ChangeNotifier {
 
   Future<void> open() async {
     try {
-      if (machine || !single) {
+      if (machine) {
         await client.openTranslator(source);
       } else {
         await client.openWord(source);
