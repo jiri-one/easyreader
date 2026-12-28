@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/reading_style.dart';
 import '../core/settings.dart';
 import '../core/units.dart';
 import '../epub/model.dart';
@@ -23,15 +24,9 @@ class Sample extends StatelessWidget {
           0.0,
           box.maxWidth / 3,
         );
-        final style = PageStyle(
-          family: settings.fontFamily,
-          fontSize: points(settings.fontSize),
-          size: Size(box.maxWidth - 2 * margin, box.maxHeight),
-          weight: settings.fontWeight,
-          italic: settings.italic,
-          lineHeight: settings.lineHeight,
-          justify: settings.justify,
-          hyphenate: settings.hyphenate,
+        final style = pageStyle(
+          settings,
+          Size(box.maxWidth - 2 * margin, box.maxHeight),
         );
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: margin),
@@ -84,6 +79,8 @@ class _PreviewState extends State<_Preview> {
     if (!mounted || engine != _paginator) return;
     _page?.dispose();
     setState(() => _page = engine.page(start));
+    engine.dispose();
+    _paginator = null;
   }
 
   @override

@@ -21,15 +21,6 @@ ThemeData einkTheme() {
     surfaceTint: Colors.transparent,
     shadow: Colors.transparent,
   );
-  const button = ButtonStyle(
-    animationDuration: Duration.zero,
-    minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-    shape: WidgetStatePropertyAll(RoundedRectangleBorder()),
-    overlayColor: WidgetStatePropertyAll(Colors.transparent),
-    foregroundColor: WidgetStatePropertyAll(Colors.black),
-    elevation: WidgetStatePropertyAll(0),
-    splashFactory: NoSplash.splashFactory,
-  );
   const body = TextStyle(fontSize: 17, height: 1.25, color: Colors.black);
   return ThemeData(
     colorScheme: scheme,
@@ -54,24 +45,6 @@ ThemeData einkTheme() {
         fontSize: 22,
         height: 1.2,
         fontWeight: FontWeight.w700,
-      ),
-      labelLarge: TextStyle(
-        fontSize: 17,
-        height: 1.25,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-    textButtonTheme: const TextButtonThemeData(style: button),
-    iconButtonTheme: const IconButtonThemeData(style: button),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: button.copyWith(
-        side: const WidgetStatePropertyAll(BorderSide(width: 1.5)),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: button.copyWith(
-        backgroundColor: const WidgetStatePropertyAll(Colors.black),
-        foregroundColor: const WidgetStatePropertyAll(Colors.white),
       ),
     ),
   );

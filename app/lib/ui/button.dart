@@ -26,6 +26,15 @@ class _EinkButtonState extends State<EinkButton> {
   bool _focus = false;
   Timer? _timer;
 
+  late final _actions = {
+    ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) {
+        widget.onPressed?.call();
+        return null;
+      },
+    ),
+  };
+
   void _start(LongPressStartDetails details) {
     widget.onPressed?.call();
     _timer = Timer.periodic(const Duration(milliseconds: 125), (_) {
@@ -61,14 +70,7 @@ class _EinkButtonState extends State<EinkButton> {
         enabled: enabled,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onShowFocusHighlight: (value) => setState(() => _focus = value),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onPressed?.call();
-              return null;
-            },
-          ),
-        },
+        actions: _actions,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onPressed,
@@ -96,8 +98,12 @@ class EinkIcon extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.repeat = false,
+    this.size,
   });
 
+  final bool repeat;
+  final double? size;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -108,7 +114,12 @@ class EinkIcon extends StatelessWidget {
     child: EinkButton(
       label: label,
       onPressed: onPressed,
-      child: Icon(icon, color: onPressed == null ? Colors.grey : Colors.black),
+      repeat: repeat,
+      child: Icon(
+        icon,
+        size: size,
+        color: onPressed == null ? Colors.grey : Colors.black,
+      ),
     ),
   );
 }

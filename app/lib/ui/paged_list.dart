@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'button.dart';
+import 'page_direction.dart';
 
 class PagedList extends StatefulWidget {
   const PagedList({
@@ -108,17 +109,11 @@ class _PageTurnsState extends State<PageTurns> {
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (pageKeyDirection(event.logicalKey) case final direction?) {
+      _turn(widget.page + direction);
+      return KeyEventResult.handled;
+    }
     switch (event.logicalKey) {
-      case LogicalKeyboardKey.pageDown:
-      case LogicalKeyboardKey.audioVolumeDown:
-      case LogicalKeyboardKey.arrowRight:
-      case LogicalKeyboardKey.arrowDown:
-        _move(true);
-      case LogicalKeyboardKey.pageUp:
-      case LogicalKeyboardKey.audioVolumeUp:
-      case LogicalKeyboardKey.arrowLeft:
-      case LogicalKeyboardKey.arrowUp:
-        _move(false);
       case LogicalKeyboardKey.home:
         _turn(0);
       case LogicalKeyboardKey.end:
@@ -135,9 +130,6 @@ class _PageTurnsState extends State<PageTurns> {
     return KeyEventResult.handled;
   }
 
-  double _direction(Offset delta) =>
-      delta.dx.abs() > delta.dy.abs() ? delta.dx : delta.dy;
-
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -148,7 +140,7 @@ class _PageTurnsState extends State<PageTurns> {
       child: Listener(
         onPointerSignal: (event) {
           if (event is PointerScrollEvent) {
-            _move(_direction(event.scrollDelta) > 0);
+            _move(dominantDelta(event.scrollDelta) > 0);
           }
         },
         child: GestureDetector(
@@ -156,8 +148,8 @@ class _PageTurnsState extends State<PageTurns> {
           onPanDown: (_) => _drag = Offset.zero,
           onPanUpdate: (details) => _drag += details.delta,
           onPanEnd: (details) {
-            final distance = _direction(_drag);
-            final speed = _direction(details.velocity.pixelsPerSecond);
+            final distance = dominantDelta(_drag);
+            final speed = dominantDelta(details.velocity.pixelsPerSecond);
             if (distance.abs() >= 24 || speed.abs() >= 300) {
               _move((distance.abs() >= 24 ? distance : speed) < 0);
             }
@@ -198,14 +190,12 @@ class _PageTurnsState extends State<PageTurns> {
     final enabled = target >= 0 && target < widget.pageCount;
     return SizedBox(
       width: 84,
-      child: EinkButton(
+      height: PageTurns.footerHeight,
+      child: EinkIcon(
+        icon: icon,
+        size: 30,
         label: label,
         onPressed: enabled ? () => _turn(target) : null,
-        child: Icon(
-          icon,
-          size: 30,
-          color: enabled ? Colors.black : Colors.grey,
-        ),
       ),
     );
   }

@@ -23,7 +23,7 @@ class SettingsPage extends StatelessWidget {
     required this.easyDict,
     required this.defaultFolder,
     required this.root,
-    this.host = const Host(),
+    required this.host,
   });
 
   final Settings settings;
@@ -34,23 +34,26 @@ class SettingsPage extends StatelessWidget {
   final Host host;
 
   @override
-  Widget build(BuildContext context) => Screen(
-    title: AppLocalizations.of(context).settings,
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
-        child: ListenableBuilder(
-          listenable: settings,
-          builder: (context, _) => _controls(context),
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    final number = NumberFormat('0.##', s.localeName);
+    return Screen(
+      title: s.settings,
+      child: Center(
+        child: SizedBox(
+          width: 880,
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => _controls(context, number),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _controls(BuildContext context) {
+  Widget _controls(BuildContext context, NumberFormat number) {
     final s = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
-    final number = NumberFormat('0.##', s.localeName);
     final folder = settings.libraryFolder ?? defaultFolder;
     final weights = [
       s.weightNormal,
@@ -79,7 +82,7 @@ class SettingsPage extends StatelessWidget {
       ),
       _step(s.fontWeight, weights[weight], weight.toDouble(), (
         min: 0.0,
-        max: 3.0,
+        max: (weights.length - 1).toDouble(),
         step: 1.0,
       ), (v) => settings.fontWeight = Settings.fontWeights[v.toInt()]),
       _toggle(s.italic, settings.italic, (v) => settings.italic = v),
@@ -151,7 +154,7 @@ class SettingsPage extends StatelessWidget {
       ),
       _link(
         s.about,
-        'EasyReader',
+        s.appTitle,
         () => navigator.push<void>(
           instantRoute((_) => AboutPage(easyDict: easyDict, host: host)),
         ),
@@ -186,7 +189,6 @@ class SettingsPage extends StatelessWidget {
     onPressed: open,
     child: Row(
       spacing: 10,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -238,19 +240,13 @@ class SettingsPage extends StatelessWidget {
   ) {
     Widget button(bool increase) {
       final enabled = increase ? value < range.max : value > range.min;
-      return SizedBox.square(
-        dimension: 48,
-        child: EinkButton(
-          label: "$title ${increase ? '+' : '−'}",
-          onPressed: enabled
-              ? () => change(value + (increase ? range.step : -range.step))
-              : null,
-          repeat: true,
-          child: Icon(
-            increase ? Icons.add : Icons.remove,
-            color: enabled ? Colors.black : Colors.grey,
-          ),
-        ),
+      return EinkIcon(
+        icon: increase ? Icons.add : Icons.remove,
+        label: "$title ${increase ? '+' : '−'}",
+        onPressed: enabled
+            ? () => change(value + (increase ? range.step : -range.step))
+            : null,
+        repeat: true,
       );
     }
 
