@@ -33,34 +33,46 @@ void main() {
     expect(face(page, const InlineStyle(italic: true)).slant, FontStyle.normal);
   });
 
-  test('advances do not depend on what was measured before', () async {
-    for (final family in ['Literata', 'Bitter']) {
-      await (FontLoader(
-        family,
-      )..addFont(rootBundle.load('assets/fonts/$family.ttf'))).load();
-    }
-    Widths widths(String family) =>
-        Widths(PageStyle(family: family, fontSize: 27, size: Size.zero));
-    final used = widths('Literata').table(const InlineStyle());
-    final alphabet = String.fromCharCodes([
-      for (var c = 0xa1; c < 0x500; c++) ...[c, 32],
-    ]);
-    for (var i = 0; i < alphabet.length; i++) {
-      used.advance(alphabet, 0, i, alphabet.length);
-    }
-    final fresh = widths('Literata').table(const InlineStyle());
-    const line = 'Čtyři officers’ efficient coffee – Tři šálky.';
-    for (var i = 0; i < line.length; i++) {
-      expect(
-        used.advance(line, 0, i, line.length),
-        closeTo(fresh.advance(line, 0, i, line.length), 0.001),
-      );
-    }
-    expect(widths('Literata').fingerprint, widths('Literata').fingerprint);
-    expect(
-      widths('Literata').fingerprint,
-      isNot(closeTo(widths('Bitter').fingerprint, 1)),
-    );
+  Future<void> load(String family, String file) => (FontLoader(
+    family,
+  )..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
+
+  Widths widths(String family) =>
+      Widths(PageStyle(family: family, fontSize: 27, size: Size.zero));
+
+  for (final family in ['Literata', 'AtkinsonHyperlegibleNext']) {
+    test('$family measures the same in any order', () async {
+      await load(family, family);
+      const line = 'Čtyři officers’ efficient coffee – They ate Tři šálky.';
+      final fresh = widths(family).table(const InlineStyle());
+      final expected = [
+        for (var i = 0; i < line.length; i++)
+          fresh.advance(line, 0, i, line.length),
+      ];
+      final alphabet = String.fromCharCodes([
+        for (var c = 0xa1; c < 0x500; c++) ...[c, 32],
+      ]);
+      for (final first in ['Contents', alphabet]) {
+        final used = widths(family).table(const InlineStyle());
+        for (var i = 0; i < first.length; i++) {
+          used.advance(first, 0, i, first.length);
+        }
+        for (var i = 0; i < line.length; i++) {
+          expect(
+            used.advance(line, 0, i, line.length),
+            closeTo(expected[i], 0.001),
+          );
+        }
+      }
+    });
+  }
+
+  test('the fingerprint follows every face of a family', () async {
+    await load('Changing', 'Literata');
+    final regular = widths('Changing').fingerprint;
+    expect(widths('Changing').fingerprint, regular);
+    await load('Changing', 'Literata-Italic');
+    expect(widths('Changing').fingerprint, isNot(regular));
   });
 
   for (final family in ['Literata', 'NotoSerif', 'Bitter']) {

@@ -53,9 +53,12 @@ class Widths {
   late final gap = space * style.wordSpacing;
 
   // Tells apart two fonts that share a family name.
-  late final fingerprint = _plain.whole(
-    'Příliš žluťoučký kůň. The quick brown fox, 0123456789',
-  );
+  late final fingerprint = [
+    for (final bold in [false, true])
+      for (final italic in [false, true])
+        table(InlineStyle(bold: bold, italic: italic))
+            .whole('Příliš žluťoučký kůň. The quick brown fox, 0123456789'),
+  ];
 
   Advances table(InlineStyle run, {bool small = false}) {
     if (!small && run == const InlineStyle()) return _plain;
@@ -75,12 +78,11 @@ class Widths {
 }
 
 class Advances {
-  Advances(Face font) : _ink = ink(font), _columns = (160 / font.size).floor();
+  Advances(Face font) : _ink = ink(font);
 
   static const _ligatures = ['', 'ff', 'fi', 'ft', 'fl', 'fí', 'Th'];
 
   final TextStyle _ink;
-  final int _columns;
   // An open hash table: the preceding glyph is the high half of a key.
   var _keys = Uint32List(512);
   var _widths = Float32List(512);
@@ -183,25 +185,15 @@ class Advances {
     }
 
     final builder = ParagraphBuilder(ParagraphStyle())..pushStyle(_ink);
-    final group = StringBuffer();
-    var columns = 0;
     for (final key in pending) {
-      final word = _glyph(key >> 16) + _glyph(key & 0xffff);
-      if (columns > 0 && columns + word.length > _columns) {
-        // Skia loses fractional advances once the pen passes 256 logical pixels.
+      if (key != pending.first) {
+        // Without it, a font can kern the end of a sample with the next one.
         builder
-          ..addText(group.toString())
-          ..addPlaceholder(0, 0, PlaceholderAlignment.middle);
-        group.clear();
-        columns = 0;
+          ..addPlaceholder(0, 0, PlaceholderAlignment.middle)
+          ..addText('\n');
       }
-      if (key != pending.first) group.write('\n');
-      group
-        ..write(word)
-        ..write('\u2060');
-      columns += word.length;
+      builder.addText('${_glyph(key >> 16)}${_glyph(key & 0xffff)}\u2060');
     }
-    builder.addText(group.toString());
     final p = builder.build()
       ..layout(const ParagraphConstraints(width: double.infinity));
     final lines = p.computeLineMetrics();
