@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:easyreader/app.dart';
@@ -7,6 +8,8 @@ import 'package:easyreader/library/book_store.dart';
 import 'package:easyreader/platform/host.dart';
 import 'package:easyreader/reader/reader_page.dart';
 import 'package:easyreader/settings/fonts.dart';
+import 'package:easyreader/translate/client.dart';
+import 'package:easyreader/translate/easydict.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +27,27 @@ class _Host extends Host {
   Future<bool> hasFileAccess() async => true;
 }
 
+String _folder() {
+  final folder = Directory.systemTemp.createTempSync('reader-');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  return folder.path;
+}
+
+EasyReaderApp _app(
+  String root,
+  Host host, {
+  EasyDict? dictionary,
+  String? initialBook,
+}) => EasyReaderApp(
+  settings: Settings(JsonFile('$root/settings.json')),
+  host: host,
+  folders: HostFolders(data: root, books: root),
+  store: BookStore(JsonFile('$root/progress.json')),
+  fonts: Fonts(host),
+  easyDict: dictionary ?? FakeDictionary(),
+  initialBook: initialBook,
+);
+
 void main() {
   testWidgets(
     'language changes immediately and fits the Leaf2 with system bars',
@@ -34,20 +58,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final root = Directory.systemTemp.createTempSync('reader-');
-      addTearDown(() => root.deleteSync(recursive: true));
-      final file = JsonFile('${root.path}/settings.json');
-      final host = _Host();
-      await tester.pumpWidget(
-        EasyReaderApp(
-          settings: Settings(file),
-          host: host,
-          folders: HostFolders(data: root.path, books: root.path),
-          store: BookStore(JsonFile('${root.path}/progress.json')),
-          fonts: Fonts(host),
-          easyDict: FakeDictionary(),
-        ),
-      );
+      final root = _folder();
+      final file = JsonFile('$root/settings.json');
+      await tester.pumpWidget(_app(root, _Host()));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
@@ -75,6 +88,41 @@ void main() {
     },
   );
 
+  testWidgets('lookup labels follow the saved, selected and system languages', (
+    tester,
+  ) async {
+    const channel = MethodChannel('easyreader/easydict');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final locales = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'lookup') return null;
+      final request =
+          jsonDecode(call.arguments as String) as Map<String, dynamic>;
+      locales.add(request['locale'] as String);
+      return '{"text":"go","from":"en","to":"cs","groups":[]}';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final root = _folder();
+    Settings(JsonFile('$root/settings.json')).appLanguage = 'cs';
+    final dictionary = EasyDictClient.android();
+    final app = _app(root, _Host(), dictionary: dictionary);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await dictionary.lookup('go');
+    tester.platformDispatcher.localesTestValue = const [Locale('cs')];
+    app.settings.appLanguage = 'en';
+    await tester.pumpAndSettle();
+    await dictionary.lookup('go');
+    app.settings.appLanguage = null;
+    await tester.pumpAndSettle();
+    await dictionary.lookup('go');
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    await tester.pumpAndSettle();
+    await dictionary.lookup('go');
+    expect(locales, ['cs', 'en', 'cs', 'en']);
+  });
+
   testWidgets('a file request replaces an open book and closes its panels', (
     tester,
   ) async {
@@ -90,24 +138,14 @@ void main() {
     });
     final root = book.parent.path;
     final host = _Host();
-    final settings = Settings(JsonFile('$root/settings.json'))
+    final app = _app(root, host, initialBook: book.path);
+    app.settings
       ..hyphenate = false
       ..showClock = false
       ..hintShown = true;
-    final store = BookStore(JsonFile('$root/progress.json'));
-    await tester.pumpWidget(
-      EasyReaderApp(
-        settings: settings,
-        host: host,
-        folders: HostFolders(data: root, books: root),
-        store: store,
-        fonts: Fonts(host),
-        easyDict: FakeDictionary(),
-        initialBook: book.path,
-      ),
-    );
+    await tester.pumpWidget(app);
     await tester.pumpAndSettle();
-    expect(store.last?.path, book.path);
+    expect(app.store.last?.path, book.path);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await tester.pumpAndSettle();
     expect(find.text('Contents'), findsOneWidget);

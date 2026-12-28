@@ -14,6 +14,7 @@ import 'reader/reader_controller.dart';
 import 'reader/reader_page.dart';
 import 'settings/fonts.dart';
 import 'settings/settings_page.dart';
+import 'translate/client.dart';
 import 'translate/easydict.dart';
 import 'ui/theme.dart';
 
@@ -160,6 +161,12 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
   Widget build(BuildContext context) => MaterialApp(
     onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
     locale: _language == null ? null : Locale(_language!),
+    builder: (context, navigator) {
+      if (widget.easyDict case final EasyDictClient client) {
+        client.locale = Localizations.localeOf(context).languageCode;
+      }
+      return navigator!;
+    },
     navigatorKey: _key,
     debugShowCheckedModeBanner: false,
     theme: _theme,

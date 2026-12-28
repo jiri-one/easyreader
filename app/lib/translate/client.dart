@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/services.dart';
 
@@ -30,6 +29,7 @@ class EasyDictClient implements EasyDict {
 
   static const _channel = MethodChannel('easyreader/easydict');
   final _LinuxApi? _linux;
+  String locale = 'en';
   int _serial = 0;
   String? _current;
   bool _disposed = false;
@@ -91,13 +91,7 @@ class EasyDictClient implements EasyDict {
   @override
   Future<Lookup> lookup(String text, {String? from}) => _call(
     'lookup',
-    {
-      'text': text,
-      'from': ?from,
-      'locale': PlatformDispatcher.instance.locale.languageCode == 'cs'
-          ? 'cs'
-          : 'en',
-    },
+    {'text': text, 'from': ?from, 'locale': locale},
     (data) => Lookup(
       text: data['text'] as String,
       from: data['from'] as String,
