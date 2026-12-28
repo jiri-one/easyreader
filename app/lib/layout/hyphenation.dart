@@ -4,13 +4,22 @@ import 'package:flutter/services.dart';
 
 // The saved page index uses this order for its language bits.
 const patternLanguages = ['en', 'en-gb', 'cs', 'sk', 'de'];
+const _longCodes = {
+  'eng': 'en',
+  'ces': 'cs',
+  'cze': 'cs',
+  'slk': 'sk',
+  'slo': 'sk',
+  'deu': 'de',
+  'ger': 'de',
+};
 
 String? patternLanguage(String? tag) {
   if (tag == null) return null;
   if (tag == 'en-gb' || tag.startsWith('en-gb-')) return 'en-gb';
   final dash = tag.indexOf('-');
   final code = dash < 0 ? tag : tag.substring(0, dash);
-  return patternLanguages.contains(code) ? code : null;
+  return patternLanguages.contains(code) ? code : _longCodes[code];
 }
 
 class Hyphenator {

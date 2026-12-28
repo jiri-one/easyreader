@@ -4,6 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('two- and three-letter codes, with or without a region', () {
+    const tags = ['cs', 'cze', 'ces-cz', 'eng', 'eng-us', 'ger', 'fr', 'fra'];
+    expect(tags.map(patternLanguage), [
+      ...['cs', 'cs', 'cs', 'en', 'en', 'de', null, null],
+    ]);
+  });
+
   for (final sample in {
     'en-US': ['hy-phen-ation', 'as-so-ciate', 'dif-fer-ent', 'project'],
     'en-GB': ['uni-ver-sity', 'through-out'],
