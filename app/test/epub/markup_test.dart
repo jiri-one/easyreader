@@ -68,4 +68,14 @@ void main() {
       '<p>first<b>bold<i>x</i></b>y</p><p>second<br></br>line<script></script>ok<</p>',
     );
   });
+
+  test('multi-code-point and supplementary HTML names decode intact', () {
+    final output = StringBuffer();
+    scanMarkup(
+      '<p>&NotEqualTilde; &Afr; &fjlig; &unknown;</p>',
+      open: (_, _) {},
+      text: output.write,
+    );
+    expect(output.toString(), '≂\u0338 𝔄 fj &unknown;');
+  });
 }

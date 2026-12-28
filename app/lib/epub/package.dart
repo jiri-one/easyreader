@@ -1,11 +1,13 @@
 import 'encoding.dart';
+import 'entities.dart';
 import 'markup.dart';
 import 'model.dart';
 import 'navigation.dart';
 import 'zip.dart';
 
 final _space = RegExp(r'\s+');
-String _label(String text) => text.trim().replaceAll(_space, ' ');
+String _label(String text) =>
+    text.replaceAll('\u00ad', '').trim().replaceAll(_space, ' ');
 
 class EpubPackage {
   EpubPackage(this.zip) {
@@ -14,16 +16,25 @@ class EpubPackage {
     final container = zip.find('META-INF/container.xml');
     if (container == null) throw const EpubException('Missing EPUB container');
     String? opf;
+    String? fallback;
     scanMarkup(
       document(container),
       open: (name, attrs) {
         if (name != 'rootfile') return;
         final path = attrs['full-path'];
-        if (path != null) opf ??= zip.find(resolvePath('', path));
+        if (path == null) return;
+        final candidate = zip.find(resolvePath('', path));
+        if (attrs['media-type'] == 'application/oebps-package+xml' ||
+            path.toLowerCase().endsWith('.opf')) {
+          opf ??= candidate;
+        } else {
+          fallback ??= candidate;
+        }
       },
     );
-    if (opf == null) throw const EpubException('Missing EPUB package');
-    _readPackage(opf!);
+    final package = opf ?? fallback;
+    if (package == null) throw const EpubException('Missing EPUB package');
+    _readPackage(package);
   }
 
   final EpubArchive zip;
@@ -114,7 +125,10 @@ class EpubPackage {
       },
     );
     if (authors.isNotEmpty) author = authors.join(', ');
-    _ncx = manifest[tocId] ?? _ncx;
+    _nav ??=
+        zip.find(resolvePath(opf, 'nav.xhtml')) ??
+        zip.find(resolvePath(opf, 'toc.xhtml'));
+    _ncx = manifest[tocId] ?? _ncx ?? zip.find(resolvePath(opf, 'toc.ncx'));
     final linear = <String>{};
     final all = <String>[];
     for (final (ref, include) in spine) {
@@ -145,8 +159,14 @@ class EpubPackage {
     );
     for (var i = 0; i < queue.length && remaining.isNotEmpty; i++) {
       final base = queue[i];
-      for (final match in href.allMatches(document(base))) {
-        final url = match[1] ?? match[2] ?? match[3]!;
+      String xml;
+      try {
+        xml = document(base);
+      } on Exception {
+        continue;
+      }
+      for (final match in href.allMatches(xml)) {
+        final url = decodeEntities(match[1] ?? match[2] ?? match[3]!).trim();
         final path = zip.find(resolvePath(base, url.split('#').first));
         if (path != null && remaining.remove(path)) {
           included.add(path);

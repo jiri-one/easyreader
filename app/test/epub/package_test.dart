@@ -160,4 +160,38 @@ void main() {
       }
     },
   );
+
+  test('select an OPF among several rootfiles and recover an unmarked nav', () {
+    final file = archive({
+      'META-INF/container.xml': """<container><rootfile full-path="extra.pdf" media-type="application/pdf"/>
+      <rootfile full-path="text/package.opf" media-type="application/oebps-package+xml"/></container>""",
+      'extra.pdf': 'PDF',
+      'text/package.opf':
+          """<package><manifest><item id="a" href="a.xhtml"/></manifest>
+        <spine><itemref idref="a"/></spine></package>""",
+      'text/a.xhtml': 'one',
+      'text/nav.xhtml':
+          '<nav><ol><li><a href="a.xhtml">Con&shy;tents</a></li></ol></nav>',
+    });
+    final book = EpubBook.open(file.path);
+    addTearDown(book.close);
+    expect(book.toc.single.title, 'Contents');
+  });
+
+  test('a broken later entry does not prevent opening the first page', () {
+    final file = archive({
+      'b.xhtml': 'unreadable',
+      'META-INF/container.xml': '<rootfile full-path="package.opf"/>',
+      'package.opf': """<package><manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/></manifest>
+        <spine><itemref idref="a"/><itemref idref="b"/></spine></package>""",
+      'a.xhtml': 'one',
+    });
+    final bytes = file.readAsBytesSync()..[0] = 0;
+    file.writeAsBytesSync(bytes);
+    final book = EpubBook.open(file.path);
+    addTearDown(book.close);
+    expect(book.chapterCount, 2);
+    expect((book.chapter(0).blocks.single as TextBlock).text, 'one');
+    expect(() => book.chapter(1), throwsA(isA<EpubException>()));
+  });
 }
