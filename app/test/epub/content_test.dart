@@ -93,10 +93,25 @@ void main() {
     final chapter = openBook('''<p>Text<a href="#fn">1</a></p>
       <aside hidden epub:type="sidebar">Hidden</aside>
       <aside hidden epub:type="other footnote" id="fn"><p>Body</p></aside>
+      <aside hidden role="doc-footnote" id="role"><p>Role</p></aside>
       <p>Next</p>''').chapter(0);
     final blocks = chapter.blocks.cast<TextBlock>();
-    expect(blocks.map((b) => b.text), ['Text1', 'Body', 'Next']);
+    expect(blocks.map((b) => b.text), ['Text1', 'Body', 'Role', 'Next']);
     expect(chapter.anchors['fn'], blocks[1].start);
+    expect(chapter.anchors['role'], blocks[2].start);
+  });
+
+  test('links marked as references to notes are told apart', () {
+    final block = texts(
+      '<p>a<a href="#n" epub:type="x noteref"><b>i</b></a> '
+      'b<a href="#n" role="doc-noteref">j</a> c<a href="#n">k</a></p>',
+    ).single;
+    expect(['i', 'j', 'k', 'a'].map((s) => styleAt(block, s).note), [
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   test(

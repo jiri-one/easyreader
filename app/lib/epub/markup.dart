@@ -4,6 +4,11 @@ typedef Attributes = Map<String, String>;
 
 final whitespace = RegExp(r'\s+');
 
+bool hasType(Attributes attrs, Set<String> types) =>
+    '${attrs['epub:type'] ?? attrs['type']} ${attrs['role']}'
+        .split(whitespace)
+        .any(types.contains);
+
 const _void = {
   'area',
   'base',

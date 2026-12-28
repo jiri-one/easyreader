@@ -7,7 +7,7 @@ final _word = RegExp(
   unicode: true,
 );
 final _wordPart = RegExp(r"[\p{L}\p{M}\p{N}\u2060'’‐‑-]", unicode: true);
-final _number = RegExp(r'^\p{N}+$', unicode: true);
+final _noteNumber = RegExp(r'^[\[(]?\p{N}+[\])]?$', unicode: true);
 final _invisible = RegExp('[\u200b\u2060\ufffc]');
 final _rtl = RegExp(r'^[^\p{L}]*[\u0590-\u08ff]', unicode: true);
 
@@ -20,19 +20,32 @@ String _withoutNotes(
 }) {
   var text = block.text.substring(start, end);
   var from = 0;
+  LinkTarget? before;
   for (final TextRun(end: to, :style) in block.runs) {
-    final i = max(from, start) - start;
-    final j = min(to, end) - start;
-    from = to;
-    final raised = style.shift == TextShift.superscript;
-    if (i >= j || style.link == null && !(unlinked && raised)) continue;
-    if (style.link != null && raised ||
-        _number.hasMatch(text.substring(i, j))) {
-      text = text.replaceRange(i, j, '\ufffc' * (j - i));
+    final i = max(from, start);
+    final j = min(to, end);
+    final link = style.link;
+    if (i < j &&
+        (style.note ||
+            (link != null || unlinked) &&
+                style.shift == TextShift.superscript ||
+            link != null &&
+                link != before &&
+                _attached(block.text, from) &&
+                _noteNumber.hasMatch(block.text.substring(from, to)))) {
+      text = text.replaceRange(i - start, j - start, '\ufffc' * (j - i));
     }
+    from = to;
+    before = link;
   }
   return text;
 }
+
+bool _attached(String text, int i) =>
+    i > 0 &&
+    !_gap(text.codeUnitAt(i - 1)) &&
+    !_newLine(text.codeUnitAt(i - 1)) &&
+    !_opening.contains(text[i - 1]);
 
 class _Picture {
   _Picture(this.path, this.rect);
@@ -107,7 +120,7 @@ class _Item {
     final images = <InlineImage>[];
     final styled = <_Span>[];
 
-    Paragraph build(double spacing) {
+    Paragraph build(double spacing, {bool exact = false}) {
       final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
       if (marker != null) {
         builder
@@ -123,7 +136,9 @@ class _Item {
           styled.add(span);
         }
         final font = face(style, span.style, small: span.small);
-        builder.pushStyle(ink(font, spacing: spacing, style: span.style));
+        builder.pushStyle(
+          ink(font, spacing: exact ? 0 : spacing, style: span.style),
+        );
         void add(int from, int to) {
           if (from == to) return;
           final part = from == row.start && to == row.end && !span.small
@@ -136,12 +151,25 @@ class _Item {
           );
         }
 
+        void addSpaced(int from, int to) {
+          for (var j = from; exact && j < to; j++) {
+            if (!row.endsGap(j)) continue;
+            add(from, j);
+            builder
+              ..pushStyle(TextStyle(letterSpacing: spacing))
+              ..addText(' ')
+              ..pop();
+            from = j + 1;
+          }
+          add(from, to);
+        }
+
         var at = i;
         if (b.images.isNotEmpty) {
           for (var j = i; j < span.end; j++) {
             final image = b.images[j];
             if (image == null) continue;
-            add(at, j);
+            addSpaced(at, j);
             final size = paginator._imageSize(image, row.available);
             builder.addPlaceholder(
               size.width,
@@ -152,7 +180,7 @@ class _Item {
             at = j + 1;
           }
         }
-        add(at, span.end);
+        addSpaced(at, span.end);
         if (span.end == row.end && row.hyphen) builder.addText('-');
         builder.pop();
         i = span.end;
@@ -170,18 +198,14 @@ class _Item {
     var p = build(spacing);
     final prefixWidth = _prefix == 0
         ? 0.0
-        : p.getBoxesForRange(0, _prefix).first.toRect().width;
-    final width = p.longestLine - prefixWidth;
-    if (justified && (width - row.available).abs() > 0.5) {
-      // Skia skips a gap where no line may end, like the one in "Why ?".
-      final tight = build(0);
-      final natural = tight.longestLine - prefixWidth;
-      tight.dispose();
-      spacing *= (row.available - natural) / (width - natural);
-      if (spacing.abs() <= widest) {
-        p.dispose();
-        p = build(spacing);
-      }
+        : p
+              .getBoxesForRange(0, _prefix)
+              .fold(0.0, (sum, box) => sum + box.right - box.left);
+    final excess = p.longestLine - prefixWidth - row.available;
+    if (spacing != 0 && (justified ? excess.abs() : excess) > 0.5) {
+      // Word spacing skips a gap where no line may end, like the one in "Why ?".
+      p.dispose();
+      p = build(spacing, exact: true);
     }
     _paragraph = p;
     final free = row.available - p.longestLine + prefixWidth;
@@ -334,7 +358,10 @@ class PageLayout {
     Offset origin = Offset.zero,
   }) {
     canvas.save();
-    canvas.clipRect(Offset.zero & _size);
+    // Slanted letters reach a little into the margins.
+    canvas.clipRect(
+      Rect.fromLTRB(-origin.dx, 0, _size.width + origin.dx, _size.height),
+    );
     canvas.drawColor(_white, BlendMode.src);
     for (final item in _items) {
       item.paint(canvas);

@@ -11,13 +11,14 @@ import 'paragraph.dart';
 final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
 
 const _svgMetadata = {'defs', 'title', 'desc', 'metadata', 'style'};
-const _noteTypes = {'footnote', 'endnote', 'note', 'rearnote'};
-
-bool _isNote(String tag, Attributes attrs) =>
-    tag == 'aside' &&
-    (attrs['epub:type'] ?? attrs['type'] ?? '')
-        .split(whitespace)
-        .any(_noteTypes.contains);
+const _noteTypes = {
+  'footnote',
+  'endnote',
+  'note',
+  'rearnote',
+  'doc-footnote',
+  'doc-endnote',
+};
 
 const _skip = {
   'head',
@@ -159,7 +160,8 @@ class ChapterReader {
           attrs.containsKey('hidden') ||
           css['display'] == 'none' ||
           css['visibility'] == 'hidden';
-      if (hidden && !_isNote(tag, attrs) || tag == 'svg') {
+      final note = tag == 'aside' && hasType(attrs, _noteTypes);
+      if (hidden && !note || tag == 'svg') {
         _anchor(attrs);
         _svg = !hidden;
         _skipDepth = 1;

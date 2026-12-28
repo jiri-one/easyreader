@@ -6,7 +6,8 @@ bool _cjk(int c) =>
     c >= 0xac00 && c <= 0xd7af ||
     c >= 0xf900 && c <= 0xfaff;
 const _nbsp = 0xa0;
-bool _gap(int c) => c == 32 || c == _nbsp || c == 0x200b || c == 9;
+bool _space(int c) => c == 32 || c == _nbsp;
+bool _gap(int c) => _space(c) || c == 0x200b || c == 9;
 bool _newLine(int c) => c == 10 || c == 13 || c == 0x2028 || c == 0x2029;
 
 const _closing = ',.!?;:%)]}»”’…、。！？：；，」』）】';
@@ -72,6 +73,16 @@ class _Line {
   double width = 0;
   bool hyphen = false;
   int gaps = 0;
+
+  bool endsGap(int i) {
+    final text = block.text;
+    if (i == start || i + 1 >= end || !_space(text.codeUnitAt(i))) return false;
+    if (_space(text.codeUnitAt(i + 1))) return false;
+    while (i > start && _space(text.codeUnitAt(i - 1))) {
+      i--;
+    }
+    return i > start;
+  }
 
   void finish(int end, int next, double width, int gaps, double height) {
     stop(end, next, width, width > available ? gaps : 0, height);
@@ -207,7 +218,7 @@ class _Flow {
         result.stop(i, i, used, gaps, height);
         word = i;
       }
-      if (c == 32 || c == _nbsp) {
+      if (_space(c)) {
         pending = inked;
       } else {
         inked = true;

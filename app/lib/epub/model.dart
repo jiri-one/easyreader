@@ -149,6 +149,7 @@ class InlineStyle {
     this.scale = 1,
     this.shift = TextShift.none,
     this.link,
+    this.note = false,
   });
 
   final bool bold;
@@ -160,6 +161,7 @@ class InlineStyle {
   final double scale;
   final TextShift shift;
   final LinkTarget? link;
+  final bool note;
 
   @override
   bool operator ==(Object other) =>
@@ -172,7 +174,8 @@ class InlineStyle {
       other.strikethrough == strikethrough &&
       other.scale == scale &&
       other.shift == shift &&
-      other.link == link;
+      other.link == link &&
+      other.note == note;
 
   @override
   int get hashCode => Object.hash(
@@ -185,6 +188,7 @@ class InlineStyle {
     scale,
     shift,
     link,
+    note,
   );
 }
 

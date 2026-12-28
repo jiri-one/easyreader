@@ -200,6 +200,48 @@ void main() {
     ]);
   });
 
+  test('narrow gaps before punctuation do not push the end off the page', () {
+    for (final justify in [true, false]) {
+      final page = open(
+        pages(
+          Blocks()..add('ab ! cd ? ef'),
+          width: 112,
+          justify: justify,
+          wordSpacing: 0.7,
+        ),
+      );
+      expect(page.boxes(range(0, 12)).single.width, closeTo(108, 0.01));
+    }
+  });
+
+  test('linked numbers are text unless they are attached to a word', () {
+    const link = InlineStyle(link: LinkTarget(0, 'n'));
+    const noted = InlineStyle(link: LinkTarget(0, 'n'), note: true);
+    final page = open(
+      pages(
+        Blocks()..add(
+          'see 12 or Part: 18 a[1] biv (3)',
+          runs: const [
+            TextRun(4, InlineStyle()),
+            TextRun(6, link),
+            TextRun(10, InlineStyle()),
+            TextRun(18, link),
+            TextRun(20, InlineStyle()),
+            TextRun(23, link),
+            TextRun(25, InlineStyle()),
+            TextRun(27, noted),
+            TextRun(29, InlineStyle()),
+            TextRun(30, link),
+            TextRun(31, InlineStyle()),
+          ],
+        ),
+        width: 400,
+      ),
+    );
+    expect(page.text(range(0, 31)), 'see 12 or Part: 18 a b (3)');
+    expect(page.text(range(16, 18)), '18');
+  });
+
   test('marks of notes stay out of words and selected text', () {
     const link = LinkTarget(0, 'n');
     const raised = InlineStyle(shift: TextShift.superscript);
