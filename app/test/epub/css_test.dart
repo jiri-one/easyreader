@@ -34,8 +34,8 @@ void main() {
     expect(blocks.map((b) => b.style.align), [
       BlockAlign.end,
       BlockAlign.center,
-      BlockAlign.justify,
-      BlockAlign.start,
+      null,
+      null,
     ]);
     expect(
       blocks.first.runs.single.style,
@@ -44,6 +44,30 @@ void main() {
     expect(blocks[1].runs.single.style.bold, isTrue);
     expect(blocks[2].runs.single.style.italic, isTrue);
     expect(blocks.last.runs.single.style.italic, isFalse);
+  });
+
+  test('the reader decides about justification, but not of headings', () {
+    final blocks = openBook('''<style>body {text-align: justify}</style><body>
+      <h2>Title</h2><h2 style="text-align:center">Centered</h2>
+      <p style="text-align:left">left</p><p>inherited</p>
+      <p style="text-align:center">center</p></body>''').chapter(0).blocks;
+    expect(blocks.map((b) => b.style.align), [
+      BlockAlign.start,
+      BlockAlign.center,
+      null,
+      null,
+      BlockAlign.center,
+    ]);
+  });
+
+  test('paragraphs without a style of their own are indented', () {
+    final blocks = openBook(
+      '''<body><p>plain</p>
+    <p style="text-indent:0">flush</p><p style="margin:1em 0">spaced</p>
+    <ul><li><p>item</p></li></ul><div>div</div>
+    <div style="text-align:center"><p>centered</p></div></body>''',
+    ).chapter(0).blocks;
+    expect(blocks.map((b) => b.style.indent), [1.2, 0, 0, 0, 0, 0]);
   });
 
   test('bounded margins and page breaks survive nested blocks', () {

@@ -176,7 +176,18 @@ class Formatter {
         ? 0.0
         : length('margin-left', quote || tag == 'dd' ? 1.5 : 0);
     final right = outer ? 0.0 : length('margin-right', quote ? 1.5 : 0);
-    final indent = length('text-indent', inherited.indent);
+    final spaced =
+        css.containsKey('text-indent') ||
+        css.containsKey('margin-top') ||
+        css.containsKey('margin-bottom');
+    // Paragraphs without any style of the book would run into each other.
+    final plain =
+        tag == 'p' &&
+        !spaced &&
+        inherited.indent == 0 &&
+        inherited.align == null &&
+        element.parent?.tag != 'li';
+    final indent = length('text-indent', plain ? 1.2 : inherited.indent);
     final after = css['break-after'];
     return Format(
       inline: inline,
@@ -187,11 +198,12 @@ class Formatter {
         align: switch (css['text-align'] ??
             attrs['align']?.toLowerCase() ??
             tag) {
-          'left' || 'start' => BlockAlign.start,
           'center' => BlockAlign.center,
           'right' || 'end' => BlockAlign.end,
-          'justify' => BlockAlign.justify,
-          _ => inherited.align,
+          'left' ||
+          'start' ||
+          'justify' => heading == null ? null : BlockAlign.start,
+          _ => inherited.align ?? (heading == null ? null : BlockAlign.start),
         },
         indent: indent.clamp(-3.0, 3.0),
         left: (left + inherited.left).clamp(0.0, 3.0),
