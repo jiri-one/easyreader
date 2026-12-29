@@ -4,7 +4,7 @@
 
 EasyReader reads EPUB books without DRM on Android and Linux. It was designed for the BOOX Leaf2. The black-and-white interface uses whole pages, including in lists. The app opens the last book where you left off and shows progress beside each filename. **In progress**, in the reader menu and above the files, switches quickly between the books you have started. The last one read comes first.
 
-On Android, allow file access and put books in `Books` in shared storage. On Linux, EasyReader looks for `~/Books`, then `~/Knihy`, then the Documents folder. Choose a different folder in **Settings** or open an EPUB from a file manager.
+On Android 7.0 or newer with a 64-bit ARM processor, install the APK from the [latest release](https://github.com/jiri-one/easyreader/releases/latest). Allow file access and put books in `Books` in shared storage. On Linux, EasyReader looks for `~/Books`, then `~/Knihy`, then the Documents folder. Choose a different folder in **Settings** or open an EPUB from a file manager.
 
 In **Settings → App language**, choose Čeština or English, or leave **System** selected to follow the device language.
 

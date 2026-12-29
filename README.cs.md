@@ -4,7 +4,7 @@
 
 EasyReader je čtečka knih ve formátu EPUB bez ochrany DRM pro Android a Linux. Vznikla pro BOOX Leaf2. Má černobílé rozhraní a po stránkách se listuje i v seznamech. Při spuštění otevře poslední knihu tam, kde jste skončili. Vedle názvu souboru ukazuje, kolik už máte přečteno. Seznam **Rozečtené** v nabídce při čtení i nad soubory slouží k rychlému přepínání mezi knihami. Naposledy čtená je nahoře.
 
-Na Androidu povolte přístup k souborům a knihy uložte do složky `Books` ve sdíleném úložišti. Na Linuxu čtečka hledá nejdřív `~/Books`, potom `~/Knihy` a nakonec složku Dokumenty. V **Nastavení** můžete vybrat jinou složku. Knihu lze otevřít i ze správce souborů.
+Na Androidu 7.0 nebo novějším s 64bitovým procesorem ARM nainstalujte APK z [posledního vydání](https://github.com/jiri-one/easyreader/releases/latest). Povolte přístup k souborům a knihy uložte do složky `Books` ve sdíleném úložišti. Na Linuxu čtečka hledá nejdřív `~/Books`, potom `~/Knihy` a nakonec složku Dokumenty. V **Nastavení** můžete vybrat jinou složku. Knihu lze otevřít i ze správce souborů.
 
 V nabídce **Nastavení → Jazyk aplikace** vyberte češtinu nebo angličtinu. Výchozí volba **Podle systému** převezme jazyk zařízení.
 
