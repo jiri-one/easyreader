@@ -174,10 +174,103 @@ void main() {
     },
   );
 
+  group('chapters of the contents', () {
+    // Four lines fit on a page.
+    void lines(Blocks b, int count) {
+      for (var i = 0; i < count; i++) {
+        b.add('thirteen long');
+      }
+    }
+
+    final files = List.generate(7, (file) {
+      final b = Blocks();
+      final marks = <String, int>{};
+      switch (file) {
+        case 0 || 4:
+          lines(b, 1);
+        case 1:
+          lines(b, 4);
+          marks['heading'] = b.end;
+          lines(b, 2);
+          b.add('II', style: const BlockStyle(breakBefore: true));
+          marks['numbered'] = b.end;
+          lines(b, 6);
+        case 2 || 6:
+          lines(b, 5);
+        case 3:
+          lines(b, 10);
+          marks['middle'] = b.end;
+          lines(b, 5);
+          marks['next file'] = b.end;
+      }
+      return Chapter(blocks: b.list, anchors: marks);
+    });
+    final book = TestBook(
+      files,
+      toc: const [
+        TocEntry('I', LinkTarget(1)),
+        TocEntry('Heading', LinkTarget(1, 'heading'), depth: 1),
+        TocEntry('II', LinkTarget(1, 'numbered'), depth: 1),
+        TocEntry('III', LinkTarget(3, 'middle')),
+        TocEntry('IV', LinkTarget(3, 'next file'), depth: 1),
+        TocEntry('V', LinkTarget(5)),
+        TocEntry('VI', LinkTarget(6, 'missing'), depth: 1),
+      ],
+    );
+    setUp(book.reads.clear);
+
+    List<(int, int)> places(Paginator p, PageIndex index) => [
+      for (var i = 1; i <= index.count; i++)
+        () {
+          final page = p.page(index.startOf(i)!);
+          final (:number, :count) = index.inChapter(page);
+          page.dispose();
+          return (number, count);
+        }(),
+    ];
+
+    test('span files, share a page and leave out plain headings', () async {
+      final p = Paginator(book, style);
+      final index = PageIndex(p);
+      await index.build();
+      final expected = [
+        for (final count in [1, 2, 6, 2, 1, 1, 2])
+          for (var number = 1; number <= count; number++) (number, count),
+      ];
+      expect(places(p, index), expected);
+      final restored = Paginator(book, style);
+      final cache = PageIndex(restored, saved: index.save());
+      expect(places(restored, cache), expected);
+      cache.dispose();
+      restored.dispose();
+      index.dispose();
+      p.dispose();
+    });
+
+    test('are estimated without reading other files', () async {
+      for (final (file, begins) in [(1, true), (3, false)]) {
+        book.reads.clear();
+        final p = Paginator(book, style);
+        final index = PageIndex(p);
+        final page = p.page(await p.pageStartAsync(BookPosition(file, 0)));
+        final (:number, :count) = index.inChapter(page);
+        expect(number == 1, begins);
+        expect(count, inInclusiveRange(number, 9));
+        expect(book.reads, [file]);
+        page.dispose();
+        index.dispose();
+        p.dispose();
+      }
+    });
+  });
+
   test(
     'wrong layout, truncated and damaged page caches are discarded',
     () async {
-      final book = TestBook([(Blocks()..add('one two ' * 100)).chapter]);
+      final book = TestBook(
+        [(Blocks()..add('one two ' * 100)).chapter],
+        toc: const [TocEntry('One', LinkTarget(0))],
+      );
       final p = Paginator(book, style);
       final index = PageIndex(p);
       await index.build();
@@ -185,12 +278,16 @@ void main() {
       final wrong = Uint8List.fromList(data);
       wrong[0]++;
       final corrupt = Uint8List.fromList(data);
-      corrupt.fillRange(corrupt.length - 4, corrupt.length, 0);
+      corrupt.fillRange(corrupt.length - 12, corrupt.length - 8, 0);
+      final nowhere = Uint8List.fromList(data);
+      nowhere[nowhere.length - 8] = 1;
       for (final bad in [
         wrong,
         corrupt,
+        nowhere,
         data.sublist(0, 8),
         data.sublist(0, data.length - 2),
+        data.sublist(0, data.length - 8),
       ]) {
         final test = PageIndex(Paginator(book, style), saved: bad);
         expect(test.complete, isFalse);

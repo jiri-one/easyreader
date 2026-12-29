@@ -41,6 +41,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get booksFolder => 'Složka s knihami';
 
   @override
+  String get chapter => 'Kapitola';
+
+  @override
   String get chooseFolder => 'Použít tuto složku';
 
   @override

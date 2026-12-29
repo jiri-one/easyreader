@@ -20,7 +20,9 @@ class StatusLine extends StatelessWidget {
   final double size;
 
   static bool wanted(Settings settings) =>
-      settings.showClock || settings.showPages || settings.showPercent;
+      settings.showClock ||
+      settings.showChapter ||
+      settings.bookProgress != BookProgress.none;
 
   static double heightFor(Settings settings) =>
       wanted(settings) && !settings.statusOnTap ? _height(8) : 0;
@@ -31,6 +33,12 @@ class StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = controller.settings;
     final prefix = controller.counted ? '' : '~';
+    final chapter = controller.inChapter;
+    final progress = switch (s.bookProgress) {
+      BookProgress.percent => '${controller.percent}%',
+      BookProgress.pages => '${controller.pageNumber}/${controller.pageCount}',
+      BookProgress.none => null,
+    };
     return SizedBox(
       height: _height(size),
       child: MediaQuery.withNoTextScaling(
@@ -48,12 +56,12 @@ class StatusLine extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: RepaintBoundary(child: _Clock()),
                 ),
-              if (s.showPages)
-                Text('$prefix${controller.pageNumber}/${controller.pageCount}'),
-              if (s.showPercent)
+              if (s.showChapter)
+                Text('$prefix${chapter.number}/${chapter.count}'),
+              if (progress != null)
                 Align(
                   alignment: Alignment.centerRight,
-                  child: Text('$prefix${controller.percent}%'),
+                  child: Text('$prefix$progress'),
                 ),
             ],
           ),

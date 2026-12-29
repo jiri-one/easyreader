@@ -115,8 +115,8 @@ void main() {
         'Justify text',
         'Hyphenate words',
         'Clock',
+        'Chapter',
         'Pages',
-        'Percent',
         'Bottom line only on tap',
       ]) {
         await tester.tap(find.text(title));
@@ -130,10 +130,29 @@ void main() {
       expect(saved.italic, isTrue);
       expect(saved.justify, isFalse);
       expect(saved.hyphenate, isFalse);
-      expect(saved.showClock || saved.showPages || saved.showPercent, isFalse);
+      expect(saved.showClock || saved.showChapter, isFalse);
+      expect(saved.bookProgress, BookProgress.pages);
       expect(saved.statusOnTap, isTrue);
     },
   );
+
+  testWidgets('the bottom line shows percent, pages or neither', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(settings.bookProgress, BookProgress.percent);
+    for (final (title, progress, selected) in [
+      ('Pages', BookProgress.pages, 1),
+      ('Percent', BookProgress.percent, 1),
+      ('Percent', BookProgress.none, 0),
+      ('Pages', BookProgress.pages, 1),
+    ]) {
+      await tester.tap(find.text(title));
+      await tester.pump();
+      expect(settings.bookProgress, progress);
+      expect(find.byIcon(Icons.radio_button_checked), findsNWidgets(selected));
+    }
+  });
 
   testWidgets('the sleep cover asks for access and says what it lacks', (
     tester,

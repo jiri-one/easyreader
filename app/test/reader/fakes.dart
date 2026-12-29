@@ -63,18 +63,26 @@ class TestReader {
 
 class TestBook extends layout.TestBook {
   TestBook(String text, String? language, String? bookLanguage)
-    : super([
-        (layout.Blocks()
-              ..add(text, language: language)
-              ..add('second', style: const BlockStyle(breakBefore: true))
-              ..add('third', style: const BlockStyle(breakBefore: true)))
-            .chapter,
-        Chapter(
-          blocks: (layout.Blocks()..add('row\n' * 43)).list,
-          anchors: const {'anchor': 120},
-        ),
-        (layout.Blocks()..add('end')).chapter,
-      ], language: bookLanguage);
+    : super(
+        [
+          (layout.Blocks()
+                ..add(text, language: language)
+                ..add('second', style: const BlockStyle(breakBefore: true))
+                ..add('third', style: const BlockStyle(breakBefore: true)))
+              .chapter,
+          Chapter(
+            blocks: (layout.Blocks()..add('row\n' * 43)).list,
+            anchors: const {'anchor': 120},
+          ),
+          (layout.Blocks()..add('end')).chapter,
+        ],
+        language: bookLanguage,
+        toc: const [
+          TocEntry('One', LinkTarget(0)),
+          TocEntry('Two', LinkTarget(1)),
+          TocEntry('Three', LinkTarget(2)),
+        ],
+      );
 
   BookPosition get second => BookPosition(0, chapters.first.blocks[1].start);
   BookPosition get third => BookPosition(0, chapters.first.blocks[2].start);

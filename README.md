@@ -8,7 +8,7 @@ On Android, allow file access and put books in `Books` in shared storage. On Lin
 
 In **Settings → App language**, choose Čeština or English, or leave **System** selected to follow the device language.
 
-The font, line and word spacing, margins, justification and hyphenation apply to all books. The clock, page numbers and percentage can be switched on separately. Their line stays visible or appears after a tap at the bottom edge. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
+The font, line and word spacing, margins, justification and hyphenation apply to all books. The bottom line shows the clock, the page within the chapter and the progress through the whole book as a percentage or a page number. Each part can be switched off. The line stays visible or appears after a tap at the bottom edge. EasyReader offers four built-in fonts and installed fonts with Czech letters. On Android you can also put TTF or OTF files in the shared `Fonts` folder.
 
 On a BOOX Leaf2 with firmware 4.0.2, the cover of the last opened book can stay on the sleeping screen instead of the BOOX picture. Switch it on in **Settings → Cover while asleep**. It needs [Shizuku](https://shizuku.rikka.app/) running with EasyReader allowed, and the BOOX picture switched off by `adb shell settings put secure doze_enabled 0`. It works while EasyReader is open or in the background.
 

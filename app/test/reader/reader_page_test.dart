@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/core/units.dart';
 import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/platform/host.dart';
@@ -558,13 +559,13 @@ void main() {
     tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
     addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
     await s.show(tester);
-    expect(find.text('~1/10'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^~1/\d$')), findsOneWidget);
     expect(find.text('~10%'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsOneWidget);
     final rendered = s.page.paints;
     r.counting!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('1/6'), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
     expect(find.text('16%'), findsOneWidget);
     expect(s.page.paints, rendered);
     await tester.pump(const Duration(minutes: 1));
@@ -581,13 +582,44 @@ void main() {
     expect(find.textContaining(RegExp('[AP]M')), findsNothing);
     r.settings
       ..showClock = false
-      ..showPages = false
-      ..showPercent = false
+      ..showChapter = false
+      ..bookProgress = BookProgress.none
       ..margin = 0;
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(StatusLine), findsNothing);
     expect(s.page.paginator.style.size, viewport);
+  });
+
+  testWidgets('the bottom line keeps the clock, chapter and book in order', (
+    tester,
+  ) async {
+    final r = TestReader();
+    await Screen(r).show(tester);
+    await r.controller.jump(const LinkTarget(1, 'anchor'));
+    final clock = find.textContaining(RegExp(r'^\d\d:\d\d$'));
+    for (final (progress, text) in [
+      (BookProgress.percent, '83%'),
+      (BookProgress.pages, '5/6'),
+    ]) {
+      r.settings.bookProgress = progress;
+      await tester.pumpAndSettle();
+      final line = tester.getRect(find.byType(StatusLine));
+      expect(tester.getRect(clock).left, line.left);
+      expect(
+        tester.getCenter(find.text('2/2')).dx,
+        closeTo(line.center.dx, .1),
+      );
+      expect(tester.getRect(find.text(text)).right, closeTo(line.right, .1));
+    }
+    r.settings.bookProgress = BookProgress.none;
+    await tester.pumpAndSettle();
+    expect(find.text('5/6'), findsNothing);
+    expect(find.text('2/2'), findsOneWidget);
+    r.settings.showChapter = false;
+    await tester.pumpAndSettle();
+    expect(find.text('2/2'), findsNothing);
+    expect(clock, findsOneWidget);
   });
 
   testWidgets(
@@ -683,7 +715,7 @@ void main() {
     final read = s.number;
     await tester.tapAt(bottom);
     await tester.pumpAndSettle();
-    expect(find.text('$read/${s.reader.controller.pageCount}'), findsOneWidget);
+    expect(find.text('$read/3'), findsOneWidget);
     await tester.tapAt(bottom);
     await tester.pumpAndSettle();
     expect(find.byType(StatusLine), findsNothing);
@@ -699,8 +731,8 @@ void main() {
 
     s.reader.settings
       ..showClock = false
-      ..showPages = false
-      ..showPercent = false;
+      ..showChapter = false
+      ..bookProgress = BookProgress.none;
     await tester.pumpAndSettle();
     await tester.tapAt(bottom);
     await tester.pumpAndSettle();

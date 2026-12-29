@@ -6,7 +6,13 @@ import 'package:easyreader/layout/page.dart';
 import 'package:easyreader/layout/page_style.dart';
 
 class TestBook implements Book {
-  TestBook(this.chapters, {this.language, this.bytes, this.dimensions});
+  TestBook(
+    this.chapters, {
+    this.language,
+    this.bytes,
+    this.dimensions,
+    this.toc = const [],
+  });
 
   final List<Chapter> chapters;
   final Uint8List? bytes;
@@ -22,7 +28,7 @@ class TestBook implements Book {
   @override
   String get id => 'id';
   @override
-  List<TocEntry> get toc => [];
+  final List<TocEntry> toc;
   @override
   int get chapterCount => chapters.length;
   @override

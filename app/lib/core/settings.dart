@@ -6,6 +6,8 @@ import 'json_file.dart';
 
 typedef _Range = ({double min, double max, double step});
 
+enum BookProgress { percent, pages, none }
+
 class Settings extends ChangeNotifier {
   Settings(this._file) : _values = _file.read() ?? {};
 
@@ -66,11 +68,13 @@ class Settings extends ChangeNotifier {
   bool get showClock => _get('showClock', true);
   set showClock(bool value) => _set('showClock', value);
 
-  bool get showPages => _get('showPages', true);
-  set showPages(bool value) => _set('showPages', value);
+  bool get showChapter => _get('showChapter', true);
+  set showChapter(bool value) => _set('showChapter', value);
 
-  bool get showPercent => _get('showPercent', true);
-  set showPercent(bool value) => _set('showPercent', value);
+  BookProgress get bookProgress =>
+      BookProgress.values.asNameMap()[_get('bookProgress', '')] ??
+      BookProgress.percent;
+  set bookProgress(BookProgress value) => _set('bookProgress', value.name);
 
   bool get statusOnTap => _get('statusOnTap', false);
   set statusOnTap(bool value) => _set('statusOnTap', value);

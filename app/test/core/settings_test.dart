@@ -31,7 +31,8 @@ void main() {
   test('values that no control can set are limited or replaced', () {
     File(path).writeAsStringSync(
       '{"fontSize": 0, "fontWeight": 450, "lineHeight": 1e309, '
-      '"wordSpacing": -3, "margin": "wide", "justify": false}',
+      '"wordSpacing": -3, "margin": "wide", "justify": false, '
+      '"bookProgress": "both"}',
     );
     final settings = open();
     expect(settings.fontSize, 6);
@@ -40,6 +41,7 @@ void main() {
     expect(settings.wordSpacing, 0.7);
     expect(settings.margin, 1.5);
     expect(settings.justify, isFalse);
+    expect(settings.bookProgress, BookProgress.percent);
     settings.italic = true;
     expect((open().italic, open().lineHeight), (true, 2));
   });

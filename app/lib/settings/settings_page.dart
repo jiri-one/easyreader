@@ -182,18 +182,23 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             Expanded(
               child: _toggle(
-                s.pages,
-                settings.showPages,
-                (v) => settings.showPages = v,
+                s.chapter,
+                settings.showChapter,
+                (v) => settings.showChapter = v,
               ),
             ),
-            Expanded(
-              child: _toggle(
-                s.percent,
-                settings.showPercent,
-                (v) => settings.showPercent = v,
+            for (final (title, value) in [
+              (s.percent, BookProgress.percent),
+              (s.pages, BookProgress.pages),
+            ])
+              Expanded(
+                child: _toggle(
+                  title,
+                  settings.bookProgress == value,
+                  (v) => settings.bookProgress = v ? value : BookProgress.none,
+                  radio: true,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -298,30 +303,36 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   );
 
-  Widget _toggle(String title, bool checked, ValueChanged<bool> change) =>
-      Semantics(
-        checked: checked,
-        child: EinkButton(
-          onPressed: () => change(!checked),
-          child: Row(
-            spacing: 4,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.scaleDown,
-                  child: Text(title),
-                ),
-              ),
-              Icon(
-                checked
-                    ? Icons.check_box_outlined
-                    : Icons.check_box_outline_blank,
-              ),
-            ],
+  Widget _toggle(
+    String title,
+    bool checked,
+    ValueChanged<bool> change, {
+    bool radio = false,
+  }) => Semantics(
+    checked: checked,
+    inMutuallyExclusiveGroup: radio,
+    child: EinkButton(
+      onPressed: () => change(!checked),
+      child: Row(
+        spacing: 4,
+        children: [
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: Text(title),
+            ),
           ),
-        ),
-      );
+          Icon(switch ((radio, checked)) {
+            (true, true) => Icons.radio_button_checked,
+            (true, false) => Icons.radio_button_unchecked,
+            (false, true) => Icons.check_box_outlined,
+            (false, false) => Icons.check_box_outline_blank,
+          }),
+        ],
+      ),
+    ),
+  );
 
   Widget _choice<T>(
     String title,

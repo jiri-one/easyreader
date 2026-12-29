@@ -41,6 +41,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get booksFolder => 'Folder with books';
 
   @override
+  String get chapter => 'Chapter';
+
+  @override
   String get chooseFolder => 'Use this folder';
 
   @override
@@ -193,7 +196,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepCoverStopped => 'Cover: start Shizuku';
 
   @override
-  String get statusLine => 'Line at the bottom';
+  String get statusLine => 'Bottom line';
 
   @override
   String get statusOnTap => 'Bottom line only on tap';

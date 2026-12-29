@@ -60,6 +60,30 @@ void main() {
     },
   );
 
+  testWidgets('the page in a chapter follows turns and jumps', (tester) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await paint(tester);
+    final places = [c.inChapter];
+    while (c.pageNumber < c.pageCount) {
+      await c.turn(1);
+      await paint(tester);
+      places.add(c.inChapter);
+    }
+    expect(places, [
+      for (final count in [3, 2, 1])
+        for (var number = 1; number <= count; number++)
+          (number: number, count: count),
+    ]);
+    await c.jump(const LinkTarget(1, 'anchor'));
+    expect(c.inChapter, (number: 2, count: 2));
+    await c.turn(-1);
+    await c.turn(-1);
+    expect(c.inChapter, (number: 3, count: 3));
+    await paint(tester);
+  });
+
   testWidgets('a jump, reflow or close drops waiting turns', (tester) async {
     final r = TestReader();
     final c = r.controller;
@@ -195,8 +219,10 @@ void main() {
     expect(c.pageCount, 10);
     final index = c.index! as TestIndex;
     index.estimate = 100;
+    final estimate = c.inChapter;
     index.notifyListeners();
     expect(c.pageCount, 10);
+    expect(c.inChapter, estimate);
     await c.end();
     expect(c.percent, lessThan(100));
     expect(c.pageOf(const LinkTarget(0)), isNull);
@@ -204,6 +230,7 @@ void main() {
     await paint(tester);
     expect(c.counted, true);
     expect(c.pageCount, 6);
+    expect(c.inChapter, (number: 1, count: 1));
     expect(c.percent, 100);
     expect(r.store.last!.progress, 1);
   });

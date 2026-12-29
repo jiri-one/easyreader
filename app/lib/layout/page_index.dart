@@ -1,6 +1,10 @@
 part of 'page.dart';
 
 class _Starts {
+  _Starts(int file) : beginnings = {BookPosition(file, 0)};
+
+  // Every file counts as a chapter until it is read.
+  Set<BookPosition> beginnings;
   Uint32List offsets = Uint32List(4);
   int pages = 1;
   int? languages;
@@ -46,7 +50,7 @@ class PageIndex extends ChangeNotifier {
     if (saved != null) _restore(saved);
   }
 
-  static const _version = 6;
+  static const _version = 7;
   final Paginator _paginator;
   List<_Starts> get _chapters => _paginator._chapters;
   Book get _book => _paginator.book;
@@ -109,6 +113,24 @@ class PageIndex extends ChangeNotifier {
     return n + inside;
   }
 
+  ({int number, int count}) inChapter(PageLayout page) {
+    // A chapter owns the page it begins on, even an empty one.
+    final end = BookPosition(page.chapter, max(page.end, page.start + 1));
+    var first = BookPosition.start;
+    BookPosition? next;
+    for (final at in _chapters.expand((c) => c.beginnings)) {
+      if (at.compareTo(end) < 0) {
+        if (at.compareTo(first) > 0) first = at;
+      } else if (next == null || at.compareTo(next) < 0) {
+        next = at;
+      }
+    }
+    final before = numberOf(first) - 1;
+    final last = next == null ? count : numberOf(next) - 1;
+    final number = numberOf(BookPosition(page.chapter, page.start)) - before;
+    return (number: number, count: max(number, last - before));
+  }
+
   BookPosition? startOf(int number) {
     if (number < 1) return null;
     for (var i = 0; i < _chapters.length; i++) {
@@ -135,7 +157,7 @@ class PageIndex extends ChangeNotifier {
       if (c.complete) continue;
       final chapter = i == _paginator._current
           ? _paginator._content!
-          : _book.chapter(i);
+          : _paginator._read(i);
       await _paginator._prepare(c, chapter);
       if (_cancelled) return;
       await _paginator._count(c, chapter, 0x7fffffff, slice, () => _cancelled);
@@ -159,11 +181,15 @@ class PageIndex extends ChangeNotifier {
   Uint8List save() {
     if (!complete) throw StateError('Page count unfinished');
     final key = _key.codeUnits;
-    final data = Uint32List(2 + key.length + _chapters.length * 3 + count);
+    final beginnings = [for (final c in _chapters) ...c.beginnings];
+    final data = Uint32List(
+      3 + key.length + _chapters.length * 3 + count + beginnings.length * 2,
+    );
     data[0] = _version;
     data[1] = key.length;
-    data.setAll(2, key);
-    var i = 2 + key.length;
+    data[2] = beginnings.length;
+    data.setAll(3, key);
+    var i = 3 + key.length;
     for (final c in _chapters) {
       data[i++] = c.languages!;
       data[i++] = c.length!;
@@ -171,24 +197,28 @@ class PageIndex extends ChangeNotifier {
       data.setRange(i, i + c.pages, c.offsets);
       i += c.pages;
     }
+    for (final at in beginnings) {
+      data[i++] = at.chapter;
+      data[i++] = at.offset;
+    }
     return data.buffer.asUint8List();
   }
 
   void _restore(Uint8List saved) {
-    if (saved.length % 4 != 0 || saved.length < 8) return;
+    if (saved.length % 4 != 0 || saved.length < 12) return;
     if (saved.offsetInBytes % 4 != 0) saved = Uint8List.fromList(saved);
     final data = Uint32List.sublistView(saved);
     final key = _key;
     if (data[0] != _version ||
         data[1] != key.length ||
-        data.length < key.length + 2) {
+        data.length < key.length + 3) {
       return;
     }
     for (var i = 0; i < key.length; i++) {
-      if (data[2 + i] != key.codeUnitAt(i)) return;
+      if (data[3 + i] != key.codeUnitAt(i)) return;
     }
     final restored = <_Starts>[];
-    var i = 2 + key.length;
+    var i = 3 + key.length;
     while (restored.length < _chapters.length) {
       if (i + 3 >= data.length) return;
       final languages = data[i++];
@@ -205,7 +235,8 @@ class PageIndex extends ChangeNotifier {
         if (offsets[j] <= offsets[j - 1] || offsets[j] >= length) return;
       }
       restored.add(
-        _Starts()
+        _Starts(restored.length)
+          ..beginnings = {}
           ..languages = languages
           ..length = length
           ..pages = pages
@@ -214,7 +245,16 @@ class PageIndex extends ChangeNotifier {
       );
       i += pages;
     }
-    if (i == data.length) _chapters.setAll(0, restored);
+    if (data.length - i != 2 * data[2]) return;
+    while (i < data.length) {
+      final at = BookPosition(data[i++], data[i++]);
+      if (at.chapter >= restored.length ||
+          at.offset > restored[at.chapter].length!) {
+        return;
+      }
+      restored[at.chapter].beginnings.add(at);
+    }
+    _chapters.setAll(0, restored);
   }
 
   @override

@@ -155,6 +155,12 @@ abstract class AppLocalizations {
   /// **'Folder with books'**
   String get booksFolder;
 
+  /// No description provided for @chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter'**
+  String get chapter;
+
   /// No description provided for @chooseFolder.
   ///
   /// In en, this message translates to:
@@ -452,7 +458,7 @@ abstract class AppLocalizations {
   /// No description provided for @statusLine.
   ///
   /// In en, this message translates to:
-  /// **'Line at the bottom'**
+  /// **'Bottom line'**
   String get statusLine;
 
   /// No description provided for @statusOnTap.

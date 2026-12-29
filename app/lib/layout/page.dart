@@ -24,7 +24,7 @@ int _bit(String? language) {
 class Paginator {
   Paginator(this.book, this.style)
     : _widths = Widths(style),
-      _chapters = List.generate(book.chapterCount, (_) => _Starts());
+      _chapters = List.generate(book.chapterCount, _Starts.new);
 
   final Book book;
   final PageStyle style;
@@ -50,10 +50,40 @@ class Paginator {
 
   Chapter _chapter(int index) {
     if (_current == index) return _content!;
-    final result = book.chapter(index);
+    final result = _read(index);
     _content = result;
     _current = index;
     return result;
+  }
+
+  Chapter _read(int index) {
+    final content = book.chapter(index);
+    final starts = _chapters[index];
+    if (!starts.complete) {
+      starts.beginnings = {
+        for (final entry in book.toc)
+          if (entry.target.chapter == index) ?_beginning(entry, content),
+      };
+    }
+    return content;
+  }
+
+  /// Contents also list headings inside a chapter, but those start no new page.
+  BookPosition? _beginning(TocEntry entry, Chapter content) {
+    final at = resolve(entry.target, content);
+    final blocks = content.blocks;
+    if (at.chapter != entry.target.chapter || blocks.isEmpty) return at;
+    var i = _blockAt(blocks, at.offset);
+    if (i == blocks.length) return null;
+    // A number or a picture can stand above the linked heading.
+    while (at.offset - blocks[i].start <= 100) {
+      if (i == 0) return BookPosition(at.chapter, 0);
+      if (blocks[i].style.breakBefore) {
+        return BookPosition(at.chapter, blocks[i].start);
+      }
+      i--;
+    }
+    return entry.depth == 0 ? at : null;
   }
 
   Future<void> _prepare(_Starts starts, Chapter content) async {
@@ -166,10 +196,10 @@ class Paginator {
     return pageStart(BookPosition(page.chapter - 1, 0x7fffffff));
   }
 
-  BookPosition resolve(LinkTarget target) {
+  BookPosition resolve(LinkTarget target, [Chapter? content]) {
     final id = target.anchor;
     if (id == null) return BookPosition(target.chapter, 0);
-    final chapter = _chapter(target.chapter);
+    final chapter = content ?? _chapter(target.chapter);
     final offset = chapter.anchors[id] ?? 0;
     // Some books mark a chapter in the empty lines above it, or even at the end
     // of the previous file.

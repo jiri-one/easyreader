@@ -50,6 +50,7 @@ class ReaderController extends ChangeNotifier {
   int _revision = 0;
   int _number = 1;
   int _count = 1;
+  var _inChapter = (number: 1, count: 1);
   bool _exact = false;
   bool _ready = false;
   bool _disposed = false;
@@ -64,6 +65,7 @@ class ReaderController extends ChangeNotifier {
   BookPosition get position => _position;
   int get pageNumber => _number;
   int get pageCount => _count;
+  ({int number, int count}) get inChapter => _inChapter;
   bool get counted => _exact;
   double get progress => _exact ? _number / _count : min(.99, _number / _count);
   int get percent => min(_exact ? 100 : 99, 100 * _number ~/ _count);
@@ -261,12 +263,7 @@ class ReaderController extends ChangeNotifier {
         notifyListeners();
       }
     }).ignore();
-    if (turn != 0 && (_exact || !_index!.complete)) {
-      _number = max(1, _number + turn);
-      _count = max(_number, _count);
-    } else {
-      _numbers();
-    }
+    _numbers(turn);
     _unsavedBookId = _book!.id;
     notifyListeners();
     _afterPaint(() {
@@ -276,11 +273,17 @@ class ReaderController extends ChangeNotifier {
     });
   }
 
-  void _numbers() {
+  void _numbers([int turn = 0]) {
     final index = _index!;
-    _exact = index.complete;
-    _count = max(1, index.count);
-    _number = index.numberOf(_position).clamp(1, _count);
+    if (turn != 0 && (_exact || !index.complete)) {
+      _number = max(1, _number + turn);
+      _count = max(_number, _count);
+    } else {
+      _exact = index.complete;
+      _count = max(1, index.count);
+      _number = index.numberOf(_position).clamp(1, _count);
+    }
+    _inChapter = index.inChapter(_page!);
   }
 
   void _afterPaint(VoidCallback action) {

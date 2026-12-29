@@ -8,7 +8,7 @@ Na Androidu povolte přístup k souborům a knihy uložte do složky `Books` ve 
 
 V nabídce **Nastavení → Jazyk aplikace** vyberte češtinu nebo angličtinu. Výchozí volba **Podle systému** převezme jazyk zařízení.
 
-Písmo, řádkování, mezery mezi slovy, okraje, zarovnání a dělení slov platí pro všechny knihy. Hodiny, čísla stránek a procenta lze zapnout zvlášť. Řádek s nimi je vidět stále, nebo se ukáže až po klepnutí na dolní okraj. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
+Písmo, řádkování, mezery mezi slovy, okraje, zarovnání a dělení slov platí pro všechny knihy. Řádek dole ukazuje hodiny, stránku v rámci kapitoly a postup celou knihou v procentech nebo jako číslo stránky. Každou část lze vypnout. Řádek je vidět stále, nebo se ukáže až po klepnutí na dolní okraj. Na výběr jsou čtyři přibalená písma a systémová písma s českými znaky. Na Androidu můžete přidat soubory TTF nebo OTF do složky `Fonts` ve sdíleném úložišti.
 
 Na BOOX Leaf2 s firmwarem 4.0.2 může během spánku zůstat na displeji obálka naposledy otevřené knihy místo obrázku od BOOX. Zapnete ji v **Nastavení → Obálka při uspání**. Musí běžet aplikace [Shizuku](https://shizuku.rikka.app/) a mít povolený EasyReader. Obrázek od BOOX vypnete příkazem `adb shell settings put secure doze_enabled 0`. Funguje, dokud je EasyReader otevřený nebo běží na pozadí.
 
