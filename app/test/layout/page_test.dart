@@ -28,6 +28,7 @@ void main() {
       expect(first('abc d efg', 50), 6);
       expect(first('abc d\u00a0efg', 50), 4);
       expect(first('abc d\u200befg', 50), 6);
+      expect(first('abc\u200b\u200b def', 50), 6);
       expect(first('abc-def', 50), 4);
       expect(first('abc—def', 50), 4);
       expect(first('abc\nxyz', 50), 4);
@@ -188,12 +189,34 @@ void main() {
     final page = open(pages(b, width: 72));
     final boxes = page.boxes(range(0, 23));
     expect(boxes.map((b) => b.width.round()), [72, 70, 70]);
+    for (final (width, justify, line) in const [
+      (76.0, true, 76.0),
+      (77.0, true, 70.0),
+      (72.0, false, 70.0),
+    ]) {
+      final page = open(pages(b, width: width, justify: justify));
+      expect(page.boxes(range(0, 7)).single.width, closeTo(line, 0.01));
+      expect(page.boxes(range(3, 4)).single.width, lessThan(15));
+    }
+  });
+
+  test('a row of blanks stretches as one space', () {
+    final b = Blocks()..add('ab\u200b\u200b cd ef gh');
+    final page = open(pages(b, width: 88));
+    for (final (word, left) in [(0, 0.0), (5, 34.0), (8, 68.0)]) {
+      final box = page.boxes(range(word, word + 2)).single;
+      expect(box.left, closeTo(left, 0.01));
+    }
+  });
+
+  test('joined letters are never spaced', () {
+    final b = Blocks()..add('ابج دهو ابج');
     expect(
-      open(pages(b, width: 95)).boxes(range(0, 7)).single.width,
-      closeTo(70, 0.01),
+      open(pages(b, width: 74)).boxes(range(0, 7)).single.width,
+      closeTo(74, 0.01),
     );
     expect(
-      open(pages(b, width: 72, justify: false)).boxes(range(0, 7)).single.width,
+      open(pages(b, width: 76)).boxes(range(0, 7)).single.width,
       closeTo(70, 0.01),
     );
   });
@@ -216,10 +239,10 @@ void main() {
         open(pages(b, width: width, justify: justify, wordSpacing: 1.5));
     expect(spaced(130).boxes(range(0, 11)).single.width, closeTo(125, 0.01));
     expect(spaced(120).boxes(range(0, 11)).length, 2);
-    final justified = spaced(110, justify: true);
-    for (final (word, left) in [(0, 0.0), (3, 45.0), (6, 90.0)]) {
-      final box = justified.boxes(range(word, word + 2)).single;
-      expect(box.left, closeTo(left, 0.01));
+    final justified = spaced(98.3, justify: true);
+    for (final gap in [2, 5]) {
+      final box = justified.boxes(range(gap, gap + 1)).single;
+      expect(box.width, closeTo(18.85, 0.01));
     }
     final code = Blocks()
       ..add('a  b', style: const BlockStyle(preformatted: true));

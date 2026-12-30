@@ -5,6 +5,41 @@ import 'model.dart';
 
 bool _space(int c) => c == 32 || c == 9 || c == 10 || c == 12 || c == 13;
 
+const _nbsp = 0xa0;
+bool _odd(int c) => c == _nbsp || c == 9 || c >= 0x2000 && c <= 0x2005;
+bool _blank(int c) => c == 32 || _odd(c);
+
+/// Saved positions need the length of the text, so extra blanks lose only
+/// their width.
+String _spaced(String text) {
+  final n = text.length;
+  var i = 0;
+  while (i < n && !_odd(text.codeUnitAt(i))) {
+    i++;
+  }
+  if (i == n) return text;
+  final codes = Uint16List.fromList(text.codeUnits);
+  // Some books have a non-breaking space between all words.
+  final binds =
+      codes.where((c) => c == _nbsp).length <=
+      codes.where((c) => c == 32).length;
+  for (; i < n; i++) {
+    if (!_blank(codes[i])) continue;
+    var start = i;
+    while (start > 0 && _blank(codes[start - 1])) {
+      start--;
+    }
+    while (i + 1 < n && _blank(codes[i + 1])) {
+      i++;
+    }
+    final indents = start == 0 || codes[start - 1] == 10;
+    if (indents || start == i && codes[i] == _nbsp && binds) continue;
+    codes.fillRange(start, i, 0x200b);
+    codes[i] = 32;
+  }
+  return String.fromCharCodes(codes);
+}
+
 class Paragraph {
   Paragraph(this._anchors);
 
@@ -172,7 +207,7 @@ class Paragraph {
     return TextBlock(
       offset,
       style,
-      text: _visible,
+      text: style.preformatted ? _visible : _spaced(_visible),
       runs: _runs,
       images: _images ?? const {},
       language: language,

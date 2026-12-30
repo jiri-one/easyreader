@@ -206,12 +206,10 @@ class _Flow {
           result.finish(i, i + 2, used, gaps, height);
           return result;
         }
-        if (i > start && !_keep(i, start)) {
-          if (previous == 32 && c == 32 && result.next == i) {
-            result.next = i + 1;
-          } else {
-            result.stop(i, i + 1, used, gaps, height);
-          }
+        if (_gap(previous)) {
+          if (result.next == i) result.next = i + 1;
+        } else if (i > start && !_keep(i, start)) {
+          result.stop(i, i + 1, used, gaps, height);
         }
       } else if (i > start &&
           (_dash(previous) ||

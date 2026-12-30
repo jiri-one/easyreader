@@ -10,6 +10,8 @@ final _wordPart = RegExp(r"[\p{L}\p{M}\p{N}\u2060'’‐‑-]", unicode: true);
 final _noteNumber = RegExp(r'^[\[(]?\p{N}+[\])]?$', unicode: true);
 final _invisible = RegExp('[\u200b\u2060\ufffc]');
 final _rtl = RegExp(r'^[^\p{L}]*[\u0590-\u08ff]', unicode: true);
+// Space between letters would tear joined scripts and widen a row of blanks.
+final _untracked = RegExp('[\u0600-\u1cff]|\u200b{2}');
 
 // The mark of a note must not become a part of the word before it.
 String _withoutNotes(
@@ -119,6 +121,7 @@ class _Item {
     _prefix = prefix.length;
     final images = <InlineImage>[];
     final styled = <_Span>[];
+    var tracking = 0.0;
 
     Paragraph build(double spacing, {bool exact = false}) {
       final builder = ParagraphBuilder(rtl ? paginator._rtl : paginator._ltr);
@@ -137,7 +140,12 @@ class _Item {
         }
         final font = face(style, span.style, small: span.small);
         builder.pushStyle(
-          ink(font, spacing: exact ? 0 : spacing, style: span.style),
+          ink(
+            font,
+            spacing: exact ? 0 : spacing,
+            tracking: tracking,
+            style: span.style,
+          ),
         );
         void add(int from, int to) {
           if (from == to) return;
@@ -156,7 +164,7 @@ class _Item {
             if (!row.endsGap(j)) continue;
             add(from, j);
             builder
-              ..pushStyle(TextStyle(letterSpacing: spacing))
+              ..pushStyle(TextStyle(letterSpacing: spacing + tracking))
               ..addText(' ')
               ..pop();
             from = j + 1;
@@ -190,11 +198,17 @@ class _Item {
     }
 
     final widths = paginator._widths;
-    final spread = b.style.preformatted ? 0.0 : widths.gap - widths.space;
-    final widest = spread + style.fontSize * 2;
-    var spacing = spread + (row.available - row.width) / row.gaps;
-    final justified = row.gaps > 0 && spacing <= widest;
-    if (!justified) spacing = spread;
+    var spacing = b.style.preformatted ? 0.0 : widths.gap - widths.space;
+    final slack = row.available - row.width;
+    final letters = text.length + (row.hyphen ? 1 : 0);
+    final loose = _untracked.hasMatch(text) ? 0.0 : style.fontSize * 0.02;
+    final most = widths.gap / 2 * row.gaps + loose * letters;
+    // Wider gaps look like two spaces, so a line that needs them stays ragged.
+    final justified = row.gaps > 0 && slack <= most;
+    if (justified) {
+      tracking = loose * max(0.0, slack) / most;
+      spacing += (slack - tracking * letters) / row.gaps;
+    }
     var p = build(spacing);
     final prefixWidth = _prefix == 0
         ? 0.0

@@ -66,6 +66,18 @@ void main() {
     }
   });
 
+  test('a row of blanks becomes one space of the same length', () {
+    final b = texts('''<p>a&nbsp; b&nbsp;c &emsp; d<b>&nbsp;</b> e&ensp;f</p>
+      <p>&nbsp; a &nbsp;&nbsp;b c<br/>&nbsp; d</p>
+      <p>a&nbsp;b&nbsp;c d</p><pre>a&nbsp; b</pre>''');
+    expect(b.map((v) => v.text), [
+      'a\u200b b\u00a0c\u200b\u200b d\u200b e f',
+      '\u00a0 a\u200b\u200b b c\n\u00a0 d',
+      'a b c d',
+      'a\u00a0 b',
+    ]);
+  });
+
   test('links and anchors use UTF-16 offsets after collapsing', () {
     final chapter = openBook('''<body id="a">
       <p id="start">📚  A <a name="short"/>word<a href="#pozn%C3%A1mka"><sup>1</sup></a>.</p>

@@ -89,6 +89,19 @@ void main() {
             italic: italic,
             size: const Size(650, 860),
           );
+          final font = face(style, const InlineStyle());
+          double drawn(String line, {double tracking = 0}) {
+            final p =
+                (ParagraphBuilder(ParagraphStyle())
+                      ..pushStyle(ink(font, tracking: tracking))
+                      ..addText(line))
+                    .build()
+                  ..layout(const ParagraphConstraints(width: 10000));
+            final width = p.longestLine;
+            p.dispose();
+            return width;
+          }
+
           final table = Widths(style).table(const InlineStyle());
           final other = Widths(style).table(const InlineStyle());
           const prefix = 'Na jaře z Prahy vypluly lodě plné cestujících.';
@@ -104,20 +117,7 @@ void main() {
             'The travelling salesman thought it quite different',
             'a\u00a0b “very good” test.',
           ]) {
-            final p =
-                (ParagraphBuilder(ParagraphStyle())
-                      ..pushStyle(
-                        TextStyle(
-                          fontFamily: family,
-                          fontSize: size,
-                          fontStyle: italic
-                              ? FontStyle.italic
-                              : FontStyle.normal,
-                        ),
-                      )
-                      ..addText(line))
-                    .build()
-                  ..layout(const ParagraphConstraints(width: 10000));
+            final whole = drawn(line);
             var width = 0.0;
             var reordered = 0.0;
             for (var i = 0; i < line.length; i++) {
@@ -125,12 +125,13 @@ void main() {
               reordered += other.advance(line, 0, i, line.length);
             }
             expect(width, reordered, reason: 'Batch order changed $line');
+            final reason = '$family $size italic=$italic $line';
+            expect(width, closeTo(whole, 0.5), reason: reason);
             expect(
-              width,
-              closeTo(p.longestLine, 0.5),
-              reason: '$family $size italic=$italic $line',
+              drawn(line, tracking: 0.5),
+              closeTo(whole + line.length / 2, 0.01),
+              reason: reason,
             );
-            p.dispose();
           }
         }
       }

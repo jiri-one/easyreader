@@ -26,13 +26,21 @@ Face face(PageStyle page, InlineStyle style, {bool small = false}) {
   );
 }
 
-TextStyle ink(Face font, {double spacing = 0, InlineStyle? style}) {
+TextStyle ink(
+  Face font, {
+  double spacing = 0,
+  double tracking = 0,
+  InlineStyle? style,
+}) {
   return TextStyle(
     color: const Color(0xff000000),
     fontFamily: font.family,
     fontSize: font.size,
     fontWeight: font.weight,
     fontStyle: font.slant,
+    // Flutter drops ligatures from spaced letters, so no line has them.
+    fontFeatures: const [FontFeature.disable('liga')],
+    letterSpacing: tracking,
     wordSpacing: spacing,
     decoration: style == null || !style.underline && !style.strikethrough
         ? null
@@ -80,8 +88,6 @@ class Widths {
 class Advances {
   Advances(Face font) : _ink = ink(font);
 
-  static const _ligatures = ['', 'ff', 'fi', 'ft', 'fl', 'fí', 'Th'];
-
   final TextStyle _ink;
   // An open hash table: the preceding glyph is the high half of a key.
   var _keys = Uint32List(512);
@@ -97,9 +103,6 @@ class Advances {
     0xa0 => 32,
     _ => code,
   };
-
-  static String _glyph(int id) =>
-      id < _ligatures.length ? _ligatures[id] : String.fromCharCode(id);
 
   int _slot(int key) {
     final mask = _keys.length - 1;
@@ -124,26 +127,8 @@ class Advances {
   }
 
   @pragma('vm:prefer-inline')
-  int _preceding(String text, int start, int i) {
-    if (i == start) return 0;
-    final previous = text.codeUnitAt(i - 1);
-    // Kerning after a ligature depends on the entire glyph.
-    if (i > start + 1) {
-      final before = text.codeUnitAt(i - 2);
-      if (before == 102) {
-        return switch (previous) {
-          102 => 1,
-          105 => 2,
-          116 => 3,
-          108 => 4,
-          237 => 5,
-          _ => _id(previous),
-        };
-      }
-      if (before == 84 && previous == 104) return 6;
-    }
-    return _id(previous);
-  }
+  static int _preceding(String text, int start, int i) =>
+      i == start ? 0 : _id(text.codeUnitAt(i - 1));
 
   @pragma('vm:prefer-inline')
   double advance(String text, int start, int i, int end) {
@@ -195,7 +180,13 @@ class Advances {
           ..addPlaceholder(0, 0, PlaceholderAlignment.middle)
           ..addText('\n');
       }
-      builder.addText('${_glyph(key >> 16)}${_glyph(key & 0xffff)}\u2060');
+      builder.addText(
+        String.fromCharCodes([
+          if (key >> 16 != 0) key >> 16,
+          key & 0xffff,
+          0x2060,
+        ]),
+      );
     }
     final p = builder.build()
       ..layout(const ParagraphConstraints(width: double.infinity));
