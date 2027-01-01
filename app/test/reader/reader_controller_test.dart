@@ -237,16 +237,43 @@ void main() {
   });
 
   testWidgets('the way back ends where it leads to', (tester) async {
+    for (final empty in [false, true]) {
+      final r = TestReader();
+      if (empty) r.book.chapters[0] = const Chapter(blocks: []);
+      final c = r.controller;
+      await c.layout(normal);
+      await paint(tester);
+      for (final arrive in [c.home, () => c.turn(-1), c.back]) {
+        await c.jumpToPage(2);
+        expect(c.canGoBack, true);
+        await arrive();
+        expect(c.position, BookPosition.start);
+        expect(c.canGoBack, false);
+      }
+      await paint(tester);
+    }
+  });
+
+  testWidgets('two places on one page are one step back', (tester) async {
     final r = TestReader();
     final c = r.controller;
     await c.layout(normal);
-    for (final arrive in [c.home, () => c.turn(-1), c.back]) {
-      await c.jumpToPage(2);
-      expect(c.canGoBack, true);
-      await arrive();
-      expect(c.position, BookPosition.start);
-      expect(c.canGoBack, false);
-    }
+    await c.jump(const LinkTarget(1));
+    await c.jump(const LinkTarget(1, 'anchor'));
+    await c.end();
+    await c.layout(
+      PageStyle(
+        family: normal.family,
+        fontSize: 10,
+        hyphenate: false,
+        size: normal.size,
+      ),
+    );
+    await c.back();
+    expect(c.position, const BookPosition(1, 120));
+    await c.back();
+    expect(c.position, BookPosition.start);
+    expect(c.canGoBack, false);
     await paint(tester);
   });
 

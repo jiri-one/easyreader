@@ -240,7 +240,8 @@ class ReaderController extends ChangeNotifier {
   bool _returns(PageLayout page) =>
       _history.lastOrNull?.chapter == page.chapter &&
       _history.last.offset >= page.start &&
-      _history.last.offset < page.end;
+      // An empty chapter still has its page.
+      _history.last.offset < max(page.end, page.start + 1);
 
   Future<void> _go(BookPosition target) async {
     if (!_ready) return;
@@ -278,7 +279,9 @@ class ReaderController extends ChangeNotifier {
       }
     }).ignore();
     _numbers(turn);
-    if (_returns(layout)) _history.removeLast();
+    while (_returns(layout)) {
+      _history.removeLast();
+    }
     if (turn != 0 && ++_turns >= _turnsToReturn) _history.clear();
     _restored = min(_restored, _history.length);
     _unsavedBookId = _book!.id;
