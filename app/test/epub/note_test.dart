@@ -52,7 +52,8 @@ void main() {
       '<p>in the kampong<span id="b2"><a href="#f2">2</a></span></p>'
           '<div><div id="f1"><p><a href="#b1">1</a> Other.</p></div>'
           '<div id="f2"><p><a href="#b2">2</a>\tA village with a market.</p>'
-          '<p>Ed.</p></div></div><p>The end.</p>',
+          '<p>Ed.</p><p><a href="#b2"><img src="pic.gif"/></a></p></div></div>'
+          '<p>The end.</p>',
       '',
     ),
     (
@@ -77,16 +78,17 @@ void main() {
       'FB2',
       '[2]',
       '<p>in the kampong<a href="n.xhtml#n_2"><sup>[2]</sup></a></p>',
-      '<h1>Notes</h1><h3 id="n_1">1</h3><p>Other.</p><h3 id="n_2">2</h3>'
+      '<h1>Notes</h1><h3 id="n_1">1.</h3><p>Other.</p><h3 id="n_2">2.</h3>'
           '<p>A village with a market.</p><p>Ed.</p>'
-          '<h3 id="n_3">3</h3><p>Other.</p>',
+          '<h3 id="n_3">3.</h3><p>Other.</p>',
     ),
     (
       'MOBI',
       '2',
       '<p>in the kampong<a href="n.xhtml#filepos20"><sup>2</sup></a></p>',
       '<p id="filepos10">1. Other.</p><p id="filepos20">2. A village with'
-          ' a market.</p><p>Ed.</p><p id="filepos30">3. Other.</p>',
+          ' a market.</p><p id="page9">Ed.</p><p id="filepos30">3. Other.</p>'
+          '<p id="filepos40">4. Other.</p>',
     ),
     (
       'Gutenberg',
@@ -106,9 +108,16 @@ void main() {
           '<div id="n3"></div><p>3 Other.</p>',
     ),
     (
-      'a file for each note',
+      'line breaks',
       '2',
-      '<p>in the kampong<a href="n.xhtml"><sup>2</sup></a></p>',
+      '<p>in the kampong<a href="n.xhtml#n2"><sup>2</sup></a></p>',
+      '<p>1 <a id="n1"/>Other.<br/>2 <a id="n2"/>A village with a market.<br/>'
+          'Ed.<br/>3 <a id="n3"/>Other.</p>',
+    ),
+    (
+      'a file for each note',
+      ' 2',
+      '<p>in the kampong<a href="n.xhtml"> <sup>2</sup></a></p>',
       '<p>2 A village with a market.</p><p>Ed.</p>',
     ),
   ]) {
@@ -125,9 +134,18 @@ void main() {
     final book = open('''<p>One<a href="#n1" id="b1">[1]</a>.</p>
       <p id="n1"><a href="#b1">[1]</a> First.</p><p>The story goes on.</p>
       <p>Two<a href="#n2" id="b2">[*]</a>.</p>
-      <p id="n2"><a href="#b2">[*]</a></p><p>Second.</p><p>And on.</p>''');
+      <p id="n2"><a href="#b2">[*]</a></p><p>Second.</p><p>And on.</p>
+      <p>Three<a href="#n3" id="b3">[3]</a>.</p>
+      <p id="n3"><a href="#b3">↩</a></p><p>Third.</p><p>And on.</p>''');
     expect(read(tap(book)), 'First.');
     expect(read(tap(book, mark: '[*]')), 'Second.');
+    expect(read(tap(book, mark: '[3]')), 'Third.');
+  });
+
+  test('a note above its mark ends with the list', () {
+    final book = open('''<div><p id="n1">1 One.</p><p>More.</p></div>
+      <p>Word<sup><a href="#n1">1</a></sup></p>''');
+    expect(read(tap(book)), 'One.\nMore.');
   });
 
   test('the last note of a list ends with the list, a heading or a break', () {
@@ -154,9 +172,24 @@ void main() {
       '<p id="n">${back}1</a> Text</p>',
     ),
     (
+      'a line of contents behind a line break',
+      '<p>Contents<br/><a href="n.xhtml#n" id="b">1</a></p>',
+      '<p id="n">${back}1</a> Text</p>',
+    ),
+    (
       'a page by its number',
-      '<p>Words, <a href="n.xhtml#n">1</a></p>',
+      '<p>Words, <a href="n.xhtml#n" id="b">1</a></p>',
       '<p id="n">1 Text</p>',
+    ),
+    (
+      'a page with a link to another line',
+      '<p id="a">Line</p><p>Words, <a href="n.xhtml#n" id="b">1</a></p>',
+      '<p id="n"><a href="chapter 1.xhtml#a">1</a> Text</p>',
+    ),
+    (
+      'a page with a link to another chapter',
+      '<p>Words, <a href="n.xhtml#n" id="b">1</a></p>',
+      '<p id="n"><a href="#b">1</a> Text</p>',
     ),
     (
       'a word',
@@ -199,6 +232,18 @@ void main() {
     );
     expect(read(tap(book)), 'By Homer.');
     expect(tap(book, chapter: 1), isNull);
+    final page = open('''<p id="b1">A poem<a href="#n1"><sup>1</sup></a></p>
+      <p id="n1"><a href="#b1"><sup>[1]</sup></a> By Homer.</p>''');
+    expect(read(tap(page)), 'By Homer.');
+    expect(tap(page, mark: '[1]'), isNull);
+  });
+
+  test('a number behind a year is a mark', () {
+    final book = open(
+      '<p>1984<a href="n.xhtml#n" id="b">[1]</a></p>',
+      '<p id="n">$back[1]</a> A novel.</p>',
+    );
+    expect(read(tap(book)), 'A novel.');
   });
 
   test('a number without a place for a way back opens no other chapter', () {
@@ -219,6 +264,8 @@ void main() {
       ),
     );
     expect(note('2', '[2] Text'), 'Text');
+    expect(note('2', '(2) Text'), 'Text');
+    expect(note('2', '\u2060 2\u200b Text'), 'Text');
     expect(note('2', '$back 2</a>. 2 apples'), '2 apples');
     expect(note('2', '20 apples'), '20 apples');
     expect(note('a', 'a) Text'), 'Text');
@@ -226,12 +273,14 @@ void main() {
     expect(note('*', '[* Text ($back↩</a>)]'), '[* Text ]');
   });
 
-  test('a link marked as a note may lead to a heading', () {
+  test('only a link marked as a note may lead to a heading', () {
     final book = open(
-      '<p>Word<a href="n.xhtml#n" epub:type="noteref">1</a></p>',
+      '<p>Word<a href="n.xhtml#n" epub:type="noteref">1</a>,'
+          '<sup><a href="n.xhtml#n">2</a></sup></p>',
       '<div id="n"><h4>Note one</h4><p>Text</p></div>',
     );
     expect(read(tap(book)), 'Note one\nText');
+    expect(tap(book, mark: '2'), isNull);
   });
 
   test('a note keeps its styles and a title without brackets', () {

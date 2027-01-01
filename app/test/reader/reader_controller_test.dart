@@ -236,6 +236,36 @@ void main() {
     await paint(tester);
   });
 
+  testWidgets('the ten nearest places are saved', (tester) async {
+    final r = TestReader();
+    await r.controller.layout(normal);
+    await r.controller.turn(1);
+    for (var i = 0; i < 11; i++) {
+      await r.controller.jump(LinkTarget(i.isEven ? 1 : 2));
+    }
+    await paint(tester);
+    final back = r.store.last!.back;
+    expect(back.length, 10);
+    expect(back, isNot(contains(r.book.second)));
+  });
+
+  testWidgets('a chapter that is gone is no way back', (tester) async {
+    final r = TestReader();
+    r.store.save(
+      BookRecord(
+        id: r.book.id,
+        path: 'book.epub',
+        position: r.book.third,
+        progress: .1,
+        back: [r.book.second, const BookPosition(3, 0)],
+      ),
+    );
+    await r.controller.layout(normal);
+    await r.controller.back();
+    expect(r.controller.position, r.book.second);
+    await paint(tester);
+  });
+
   testWidgets('a jump is forgotten after fifty pages, also of two sessions', (
     tester,
   ) async {
