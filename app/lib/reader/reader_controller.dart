@@ -261,8 +261,8 @@ class ReaderController extends ChangeNotifier {
         _history.removeLast();
       } else if (start != BookPosition(_page!.chapter, _page!.start)) {
         _history.add(_position);
+        _turns = 0;
       }
-      _turns = 0;
       _show(destination, anchor: target);
     } catch (error) {
       if (_revision == revision) _fail(error);
@@ -285,7 +285,7 @@ class ReaderController extends ChangeNotifier {
       }
     }).ignore();
     _numbers(turn);
-    if (turn != 0 && ++_turns > _turnsToReturn) _history.clear();
+    if (turn != 0 && ++_turns >= _turnsToReturn) _history.clear();
     _restored = min(_restored, _history.length);
     _unsavedBookId = _book!.id;
     notifyListeners();
@@ -366,7 +366,6 @@ class ReaderController extends ChangeNotifier {
     _releaseLayout();
     _book?.close();
     _book = null;
-    _history.clear();
   }
 
   @override

@@ -209,7 +209,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _back() {
     if (_hint || _bar != null || _selection != null) {
       _dismiss();
-    } else if (_reader.jumped) {
+    } else if (_reader.jumped && _reader.failure == null) {
       _return();
     } else {
       _books();
@@ -339,17 +339,18 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         : point.dy >= _size.height - edge && _statusHidden
         ? _Bar.status
         : null;
-    PageLink? link(double slop) =>
-        _reader.page?.linkAt(_local(point), slop: bar == null ? slop : 0);
+    PageLink? link(double slop, [bool Function(PageLink)? where]) => _reader
+        .page
+        ?.linkAt(_local(point), slop: bar == null ? slop : 0, where: where);
     // A mark is small, and a note opened by mistake costs less than a jump.
-    final near = link(16);
+    final near = link(6) ?? link(16, (link) => _reader.note(link) != null);
     final note = near == null ? null : _reader.note(near);
     if (note != null) {
       _keys.stop();
       setState(() => _selection = NoteSelection(_reader.page!, note));
-    } else if (link(6) case final link?) {
+    } else if (near != null) {
       _keys.stop();
-      unawaited(_reader.jump(link.target));
+      unawaited(_reader.jump(near.target));
     } else if (bar != null) {
       _show(bar);
     } else {

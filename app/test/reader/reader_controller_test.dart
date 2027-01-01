@@ -284,7 +284,8 @@ void main() {
     r.controller.dispose();
     r.controller = r.create();
     await r.controller.layout(normal);
-    await read(20);
+    await r.controller.jump(const LinkTarget(1));
+    await read(19);
     expect(r.controller.canGoBack, true);
     await read(1);
     expect(r.controller.canGoBack, false);
@@ -372,6 +373,22 @@ void main() {
     c.dispose();
     r.controller = r.create();
     expect(r.book.closed, 1);
+  });
+
+  testWidgets('a save after a failed jump keeps the way back', (tester) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    await c.turn(1);
+    await c.jump(const LinkTarget(1));
+    final path = '${r.directory.path}/books.json';
+    final obstacle = Directory('$path.new')..createSync();
+    r.beforeLayout = (_) async => throw const EpubException('bad chapter');
+    await c.end();
+    obstacle.deleteSync();
+    c.flush();
+    expect(BookStore(JsonFile(path)).last!.back, [r.book.second]);
+    await paint(tester);
   });
 
   for (final (error, failure) in [

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/core/units.dart';
+import 'package:easyreader/epub/epub.dart';
 import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/platform/host.dart';
 import 'package:easyreader/reader/note_panel.dart';
@@ -520,10 +521,10 @@ void main() {
     },
   );
 
-  Screen annotated(String note, {int line = 0}) {
+  Screen annotated(String note, {int line = 0, String link = ''}) {
     final s = Screen(TestReader());
     final at = line * 5 + 4;
-    final text = '${'word\n' * line}word2${'\nword' * (15 - line)}';
+    final text = '${'word\n' * line}word2$link${'\nword' * (15 - line)}';
     const mark = InlineStyle(
       shift: TextShift.superscript,
       link: LinkTarget(1, 'n'),
@@ -536,6 +537,13 @@ void main() {
                 runs: [
                   TextRun(at, const InlineStyle()),
                   TextRun(at + 1, mark),
+                  if (link.isNotEmpty) ...[
+                    TextRun(at + 2, const InlineStyle()),
+                    TextRun(
+                      at + 1 + link.length,
+                      const InlineStyle(link: LinkTarget(2)),
+                    ),
+                  ],
                   TextRun(text.length, const InlineStyle()),
                 ],
               ))
@@ -615,25 +623,31 @@ void main() {
     expect(s.number, 1);
   });
 
-  for (final (link, taps) in [
-    ('the mark of a note', const {15: true, 17: false}),
-    ('another link', const {5: true, 15: false}),
+  for (final (place, taps) in [
+    ('the mark of a note', const {15: 'note', 17: null}),
+    ('another link', const {5: 'page', 15: null}),
+    ('a mark and a link', const {14: 'note', 22: 'page'}),
   ]) {
-    testWidgets('a tap beside $link can miss it by a little', (tester) async {
-      final s = annotated('A village with a market.', line: 8);
+    testWidgets('a tap beside $place can miss it by a little', (tester) async {
+      final s = annotated(
+        'A village with a market.',
+        line: 8,
+        link: place == 'a mark and a link' ? ' word' : '',
+      );
       final chapters = s.reader.book.chapters;
-      final Chapter(:blocks, :anchors) = chapters[1];
-      final note = link != 'another link';
-      if (!note) chapters[1] = Chapter(blocks: blocks, anchors: anchors);
+      if (place == 'another link') {
+        final Chapter(:blocks, :anchors) = chapters[1];
+        chapters[1] = Chapter(blocks: blocks, anchors: anchors);
+      }
       await s.show(tester);
       const mark = TextRange(start: 8 * 5 + 4, end: 8 * 5 + 5);
       final center = s.point(mark.start, mark.end);
       final half = s.page.boxes(mark).single.width / 2;
-      for (final MapEntry(key: gap, value: hit) in taps.entries) {
+      for (final MapEntry(key: gap, value: opens) in taps.entries) {
         await tester.tapAt(center + Offset(half + gap, 0));
         await tester.pumpAndSettle();
-        expect(find.byType(NotePanel), findsExactly(note && hit ? 1 : 0));
-        expect(s.reader.controller.canGoBack, !note && hit);
+        expect(find.byType(NotePanel), findsExactly(opens == 'note' ? 1 : 0));
+        expect(s.reader.controller.canGoBack, opens == 'page');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
       }
@@ -688,6 +702,18 @@ void main() {
       expect(find.byType(ReaderMenu), findsNothing);
       expect(r.controller.canGoBack, isFalse);
     }
+  });
+
+  testWidgets('Back leaves a book that failed after a jump', (tester) async {
+    final s = Screen(TestReader());
+    await s.show(tester);
+    final c = s.reader.controller;
+    await c.jump(const LinkTarget(1));
+    s.reader.beforeLayout = (_) async => throw const EpubException('bad');
+    await c.end();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    expect(s.books, 1);
   });
 
   testWidgets('the last letter of a slanted line reaches into the margin', (

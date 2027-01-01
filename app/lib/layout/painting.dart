@@ -474,12 +474,16 @@ class PageLayout {
     return TextRange(start: start, end: end);
   }
 
-  PageLink? linkAt(Offset point, {double slop = 0}) {
+  PageLink? linkAt(
+    Offset point, {
+    double slop = 0,
+    bool Function(PageLink)? where,
+  }) {
     PageLink? best;
     var distance = slop * slop;
     for (final (rect, link) in _links) {
       final delta = _distance(rect, point);
-      if (delta <= distance) {
+      if (delta <= distance && where?.call(link) != false) {
         distance = delta;
         best = link;
       }
