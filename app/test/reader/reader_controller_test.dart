@@ -236,12 +236,26 @@ void main() {
     await paint(tester);
   });
 
+  testWidgets('the way back ends where it leads to', (tester) async {
+    final r = TestReader();
+    final c = r.controller;
+    await c.layout(normal);
+    for (final arrive in [c.home, () => c.turn(-1), c.back]) {
+      await c.jumpToPage(2);
+      expect(c.canGoBack, true);
+      await arrive();
+      expect(c.position, BookPosition.start);
+      expect(c.canGoBack, false);
+    }
+    await paint(tester);
+  });
+
   testWidgets('the ten nearest places are saved', (tester) async {
     final r = TestReader();
     await r.controller.layout(normal);
     await r.controller.turn(1);
     for (var i = 0; i < 11; i++) {
-      await r.controller.jump(LinkTarget(i.isEven ? 1 : 2));
+      await r.controller.jump(LinkTarget((i + 1) % 3));
     }
     await paint(tester);
     final back = r.store.last!.back;

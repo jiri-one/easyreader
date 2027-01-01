@@ -233,10 +233,16 @@ class ReaderController extends ChangeNotifier {
   }
 
   Future<void> back() async {
-    if (canGoBack) await _go(_history.last, returning: true);
+    if (canGoBack) await _go(_history.last);
   }
 
-  Future<void> _go(BookPosition target, {bool returning = false}) async {
+  /// Back is not the only way there: a note links to its mark.
+  bool _returns(PageLayout page) =>
+      _history.lastOrNull?.chapter == page.chapter &&
+      _history.last.offset >= page.start &&
+      _history.last.offset < page.end;
+
+  Future<void> _go(BookPosition target) async {
     if (!_ready) return;
     _lastTurn = null;
     final revision = ++_revision;
@@ -245,9 +251,8 @@ class ReaderController extends ChangeNotifier {
       final start = await paginator.pageStartAsync(target);
       if (_revision != revision) return;
       final destination = paginator.page(start);
-      if (returning) {
-        _history.removeLast();
-      } else if (start != BookPosition(_page!.chapter, _page!.start)) {
+      if (!_returns(destination) &&
+          start != BookPosition(_page!.chapter, _page!.start)) {
         _history.add(_position);
         _turns = 0;
       }
@@ -273,6 +278,7 @@ class ReaderController extends ChangeNotifier {
       }
     }).ignore();
     _numbers(turn);
+    if (_returns(layout)) _history.removeLast();
     if (turn != 0 && ++_turns >= _turnsToReturn) _history.clear();
     _restored = min(_restored, _history.length);
     _unsavedBookId = _book!.id;

@@ -543,7 +543,10 @@ void main() {
       await tester.tapAt(s.point(4, 5));
       await tester.pumpAndSettle();
       expect(s.reader.controller.position, BookPosition(chapter, 4));
+      expect(s.reader.controller.canGoBack, chapter == 1);
     }
+    await tester.binding.handlePopRoute();
+    expect(s.books, 1);
   });
 
   testWidgets('the menu returns from a jump, even after closing the book', (
