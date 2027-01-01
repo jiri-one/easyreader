@@ -14,6 +14,7 @@ final _styleTag = RegExp(r'<(?:link|style)\b', caseSensitive: false);
 
 const _svgMetadata = {'defs', 'title', 'desc', 'metadata', 'style'};
 const _noteTypes = {'footnote', 'endnote', 'note', 'rearnote'};
+const _paragraphs = {'p', 'dt', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'};
 
 const _skip = {
   'head',
@@ -41,6 +42,10 @@ class _Frame extends Element {
   _Frame(super.tag, super.attributes, super.parent);
   late final Format format;
   _Frame? lastChild;
+
+  // Only for a block that can hold more paragraphs.
+  int? start;
+  Map<String, bool>? anchors;
 }
 
 class ChapterReader {
@@ -53,6 +58,7 @@ class ChapterReader {
   final _formatter = Formatter();
   final _blocks = <Block>[];
   final _anchors = <String, int>{};
+  final _parts = <String, Part>{};
   final _frames = <_Frame>[];
   final _lists = <ListMarker>[];
   late final _rows = <int>[];
@@ -119,7 +125,7 @@ class ChapterReader {
     );
     if (!complete) return null;
     _flush();
-    return Chapter(blocks: _blocks, anchors: _anchors);
+    return Chapter(blocks: _blocks, anchors: _anchors, parts: _parts);
   }
 
   void _loadStyles(String head) {
@@ -156,20 +162,24 @@ class ChapterReader {
     );
   }
 
-  void _anchor(Attributes attrs) {
+  void _anchor(Attributes attrs, {bool hidden = false}) {
     if (attrs.isEmpty) return;
     final id = attrs['id'] ?? attrs['xml:id'];
     final name = attrs['name'];
     if (id == null && name == null) return;
-    _paragraph.anchor(id, _offset);
-    _paragraph.anchor(name, _offset);
+    final holder = _frames.lastIndexWhere((frame) => frame.start != null);
+    for (final anchor in [?id, ?name]) {
+      if (!_paragraph.anchor(anchor, _offset) || hidden || holder < 0) continue;
+      final anchors = _frames[holder].anchors ??= {};
+      anchors[anchor] = holder == _frames.length - 1;
+    }
   }
 
   void _open(String tag, Attributes attrs) {
     if (tag == 'link') _remainingLinks--;
     if (tag == 'style' || tag == 'script') _hasRawText = true;
     if (_skipDepth > 0) {
-      _anchor(attrs);
+      _anchor(attrs, hidden: true);
       if (_svg && _svgSkip == 0) {
         if (_svgMetadata.contains(tag)) {
           _svgSkip = _skipDepth;
@@ -199,7 +209,7 @@ class ChapterReader {
           css['visibility'] == 'hidden';
       final note = tag == 'aside' && hasType(attrs, _noteTypes);
       if (hidden && !note || tag == 'svg') {
-        _anchor(attrs);
+        _anchor(attrs, hidden: true);
         _svg = !hidden;
         _skipDepth = 1;
         return;
@@ -220,6 +230,8 @@ class ChapterReader {
       }
     }
     _frames.add(frame);
+    final holds = format.isBlock && _cells < 0 && !_paragraphs.contains(tag);
+    frame.start = holds ? _offset : null;
     if (tag == 'td' || tag == 'th') {
       if (_cells > 0) _paragraph.separator(' | ', const InlineStyle());
       if (_cells >= 0) _cells++;
@@ -288,7 +300,13 @@ class ChapterReader {
     }
     if (tag == 'ol' || tag == 'ul') _lists.removeLast();
     if (tag == 'li') _marker = null;
-    _frames.removeLast();
+    final _Frame(:start, :anchors) = _frames.last;
+    if (anchors != null) {
+      for (final MapEntry(key: anchor, value: own) in anchors.entries) {
+        _parts[anchor] = (start: start!, end: _offset, own: own);
+      }
+    }
+    _frames.removeLast().anchors = null;
   }
 
   int _readText(Uint8List source, int start) {
