@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/widgets.dart' show Characters;
 
 import '../epub/model.dart';
-import '../epub/note.dart';
 import 'hyphenation.dart';
 import 'page_style.dart';
 import 'widths.dart';
@@ -17,7 +16,6 @@ part 'pagination.dart';
 part 'page_index.dart';
 part 'painting.dart';
 
-/// A link with its offset in the chapter.
 typedef PageLink = ({LinkTarget target, int offset});
 
 int _bit(String? language) {
@@ -218,13 +216,6 @@ class Paginator {
         ? BookPosition(target.chapter + 1, 0)
         : BookPosition(target.chapter, offset);
   }
-
-  Note? note(PageLayout page, PageLink link) => findNote(
-    page.content,
-    page.chapter,
-    link.offset,
-    (chapter) => _current == chapter ? _content! : book.chapter(chapter),
-  );
 
   Size _imageSize(InlineImage image, double width, {bool cover = false}) {
     final raw = book.imageSize(image.path);

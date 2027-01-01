@@ -6,7 +6,6 @@ import 'dart:ui';
 import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/epub/model.dart';
-import 'package:easyreader/epub/note.dart';
 import 'package:easyreader/layout/page.dart';
 import 'package:easyreader/layout/page_style.dart';
 import 'package:easyreader/library/book_store.dart';
@@ -112,13 +111,6 @@ class TestPaginator extends Paginator {
     reader.pages.add(result);
     return result;
   }
-
-  @override
-  BookPosition? next(PageLayout page) => super.next((page as TestPage).layout);
-
-  @override
-  Note? note(PageLayout page, PageLink link) =>
-      super.note((page as TestPage).layout, link);
 }
 
 class TestIndex extends PageIndex {

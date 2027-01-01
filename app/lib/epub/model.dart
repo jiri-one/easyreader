@@ -99,6 +99,9 @@ class Chapter {
     }
     return lo;
   }
+
+  Iterable<Block> blocksIn(int start, int end) =>
+      blocks.skip(blockAt(start)).takeWhile((block) => block.start < end);
 }
 
 sealed class Block {

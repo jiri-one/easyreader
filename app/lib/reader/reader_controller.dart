@@ -208,8 +208,9 @@ class ReaderController extends ChangeNotifier {
 
   Note? note(PageLink link) {
     if (!_ready) return null;
+    final page = _page!;
     try {
-      return _paginator!.note(_page!, link);
+      return findNote(page.content, page.chapter, link.offset, _book!.chapter);
     } on Exception {
       // The jump to a damaged chapter reports it.
       return null;
@@ -258,7 +259,6 @@ class ReaderController extends ChangeNotifier {
       final destination = paginator.page(start);
       if (returning) {
         _history.removeLast();
-        _restored = min(_restored, _history.length);
       } else if (start != BookPosition(_page!.chapter, _page!.start)) {
         _history.add(_position);
       }
@@ -285,10 +285,8 @@ class ReaderController extends ChangeNotifier {
       }
     }).ignore();
     _numbers(turn);
-    if (turn != 0 && ++_turns > _turnsToReturn) {
-      _history.clear();
-      _restored = 0;
-    }
+    if (turn != 0 && ++_turns > _turnsToReturn) _history.clear();
+    _restored = min(_restored, _history.length);
     _unsavedBookId = _book!.id;
     notifyListeners();
     _afterPaint(() {

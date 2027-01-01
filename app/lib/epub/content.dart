@@ -45,7 +45,7 @@ class _Frame extends Element {
 
   // Only for a block that can hold more paragraphs.
   int? start;
-  Map<String, bool>? anchors;
+  List<(String, bool)>? anchors;
 }
 
 class ChapterReader {
@@ -162,16 +162,17 @@ class ChapterReader {
     );
   }
 
-  void _anchor(Attributes attrs, {bool hidden = false}) {
+  void _anchor(Attributes attrs) {
     if (attrs.isEmpty) return;
     final id = attrs['id'] ?? attrs['xml:id'];
     final name = attrs['name'];
     if (id == null && name == null) return;
     final holder = _frames.lastIndexWhere((frame) => frame.start != null);
+    final own = holder == _frames.length - 1;
     for (final anchor in [?id, ?name]) {
-      if (!_paragraph.anchor(anchor, _offset) || hidden || holder < 0) continue;
-      final anchors = _frames[holder].anchors ??= {};
-      anchors[anchor] = holder == _frames.length - 1;
+      final added = _paragraph.anchor(anchor, _offset);
+      if (!added || _skipDepth > 0 || holder < 0) continue;
+      (_frames[holder].anchors ??= []).add((anchor, own));
     }
   }
 
@@ -179,7 +180,7 @@ class ChapterReader {
     if (tag == 'link') _remainingLinks--;
     if (tag == 'style' || tag == 'script') _hasRawText = true;
     if (_skipDepth > 0) {
-      _anchor(attrs, hidden: true);
+      _anchor(attrs);
       if (_svg && _svgSkip == 0) {
         if (_svgMetadata.contains(tag)) {
           _svgSkip = _skipDepth;
@@ -209,9 +210,9 @@ class ChapterReader {
           css['visibility'] == 'hidden';
       final note = tag == 'aside' && hasType(attrs, _noteTypes);
       if (hidden && !note || tag == 'svg') {
-        _anchor(attrs, hidden: true);
         _svg = !hidden;
         _skipDepth = 1;
+        _anchor(attrs);
         return;
       }
       final href = tag == 'a' ? attrs['href'] ?? attrs['xlink:href'] : null;
@@ -300,13 +301,11 @@ class ChapterReader {
     }
     if (tag == 'ol' || tag == 'ul') _lists.removeLast();
     if (tag == 'li') _marker = null;
-    final _Frame(:start, :anchors) = _frames.last;
-    if (anchors != null) {
-      for (final MapEntry(key: anchor, value: own) in anchors.entries) {
-        _parts[anchor] = (start: start!, end: _offset, own: own);
-      }
+    final frame = _frames.removeLast();
+    for (final (anchor, own) in frame.anchors ?? const <(String, bool)>[]) {
+      _parts[anchor] = (start: frame.start!, end: _offset, own: own);
     }
-    _frames.removeLast().anchors = null;
+    frame.anchors = null;
   }
 
   int _readText(Uint8List source, int start) {

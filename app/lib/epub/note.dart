@@ -18,12 +18,7 @@ final _number = RegExp(
   unicode: true,
   caseSensitive: false,
 );
-
-const _removed = r'(?:\[\s*\ufffc+\s*\]|\(\s*\ufffc+\s*\)|\ufffc+)';
-final _leadingLink = RegExp('^\\s*$_removed[.:)]?');
-final _link = RegExp(_removed);
-final _invisible = RegExp('[\u200b\u2060]');
-final _edges = RegExp(r'^\s+|\s+$');
+const _link = r'(?:\[\s*\ufffc+\s*\]|\(\s*\ufffc+\s*\)|\ufffc+)';
 
 class Note {
   const Note(this.mark, this.start, this.end, this.text);
@@ -49,12 +44,11 @@ class _Mark {
         start = end;
         link = style.link;
         raised = true;
-        noted = false;
       }
       raised &=
           style.shift == TextShift.superscript ||
           block.text.substring(end, to).trim().isEmpty;
-      noted |= style.note;
+      noted = style.note;
       end = to;
     }
     label = _label(block.text.substring(start, end));
@@ -106,10 +100,9 @@ Note? findNote(
     notes,
     start,
     end,
-    mark,
     (link) => link?.chapter == chapter && isHere(content.anchors[link?.anchor]),
   );
-  if (raw == null) return null;
+  if (raw == null || !mark.sure && !raw.$1.contains('\ufffc')) return null;
   final text = _clean(raw.$1, raw.$2, mark.label);
   return text.isEmpty
       ? null
@@ -129,12 +122,11 @@ int? _lineStart(Block block, int offset) {
 }
 
 (int, int)? _range(Chapter notes, _Mark mark, int? markAt) {
-  final id = mark.link!.anchor;
-  final at = id == null ? 0 : notes.anchors[id];
-  var part = id == null
-      ? (start: 0, end: notes.length, own: true)
-      : notes.parts[id];
-  if (at == null || part == null) return null;
+  final LinkTarget(:chapter, anchor: id) = mark.link!;
+  final at = notes.anchors[id] ?? 0;
+  final whole = (start: 0, end: notes.length, own: id == null);
+  var part = id == null ? whole : notes.parts[id];
+  if (part == null) return null;
 
   final blocks = notes.blocks;
   final i = notes.blockAt(at);
@@ -147,9 +139,7 @@ int? _lineStart(Block block, int offset) {
   final bare = title.isEmpty || title == mark.label;
   if (first.style.keepWithNext && !bare && !mark.noted) return null;
 
-  if (part.end <= first.start) {
-    part = (start: 0, end: notes.length, own: false);
-  }
+  if (part.end <= first.start) part = whole;
   if (part.own) return (start, part.end);
 
   // An anchor can stand in the empty lines behind the last block.
@@ -157,38 +147,25 @@ int? _lineStart(Block block, int offset) {
   String? next;
   final shape = _shape(id!);
   for (final MapEntry(key: anchor, value: to) in notes.anchors.entries) {
-    if (to <= at || to >= end || _shape(anchor) != shape) continue;
+    if (to >= end || _shape(anchor) != shape) continue;
     final line = _lineStart(blocks[notes.blockAt(to)], to);
     if (line == null || line <= start) continue;
     end = line;
     next = anchor;
   }
+  final rest = notes.blocksIn(first.end, end);
+  final target = LinkTarget(chapter, next);
   // Notes can also stand between the paragraphs of the book.
   final mixed = next == null
       ? markAt != null && part.start <= markAt && markAt < part.end
-      : _leadsTo(notes, i + 1, end, LinkTarget(mark.link!.chapter, next));
-  for (var j = i + 1; j < blocks.length && blocks[j].start < end; j++) {
-    final Block(:start, :style) = blocks[j];
-    if (blocks[j] is RuleBlock || style.keepWithNext || style.breakBefore) {
-      end = start;
-    }
-  }
-  if (mixed) {
-    end = min(end, blocks[bare && i + 1 < blocks.length ? i + 1 : i].end);
-  }
+      : rest.whereType<TextBlock>().any(
+          (block) => block.runs.any((run) => run.style.link == target),
+        );
+  bool stops(Block block) =>
+      block is RuleBlock || block.style.keepWithNext || block.style.breakBefore;
+  end = rest.where(stops).firstOrNull?.start ?? end;
+  if (mixed) end = min(end, (bare && rest.isNotEmpty ? rest.first : first).end);
   return (start, end);
-}
-
-bool _leadsTo(Chapter notes, int from, int end, LinkTarget target) {
-  for (var i = from; i < notes.blocks.length; i++) {
-    final block = notes.blocks[i];
-    if (block.start >= end) break;
-    if (block is TextBlock &&
-        block.runs.any((run) => run.style.link == target)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /// The text with its style for each character and U+FFFC for the links back.
@@ -196,7 +173,6 @@ bool _leadsTo(Chapter notes, int from, int end, LinkTarget target) {
   Chapter notes,
   int start,
   int end,
-  _Mark mark,
   bool Function(LinkTarget?) leadsBack,
 ) {
   if (end - start > _longest) return null;
@@ -207,22 +183,17 @@ bool _leadsTo(Chapter notes, int from, int end, LinkTarget target) {
     styles.addAll(List.filled(part.length, style));
   }
 
-  var proved = mark.sure;
-  for (var i = notes.blockAt(start); i < notes.blocks.length; i++) {
-    final block = notes.blocks[i];
-    if (block.start >= end) break;
+  for (final block in notes.blocksIn(start, end)) {
     if (block is ImageBlock && !leadsBack(block.link)) return null;
     if (block is! TextBlock) continue;
     if (styles.isNotEmpty) add('\n', const InlineStyle());
-    var run = 0;
+    var from = max(0, start - block.start);
     for (final TextRun(end: to, :style) in block.runs) {
-      final from = max(run, start - block.start);
       final until = min(to, end - block.start);
-      run = to;
       if (from >= until) continue;
       final part = block.text.substring(from, until);
+      from = until;
       if (leadsBack(style.link)) {
-        proved = true;
         add('\ufffc' * part.length, style);
       } else if (part.contains('\ufffc')) {
         return null;
@@ -231,7 +202,7 @@ bool _leadsTo(Chapter notes, int from, int end, LinkTarget target) {
       }
     }
   }
-  return proved ? (text.toString(), styles) : null;
+  return (text.toString(), styles);
 }
 
 /// Without the links back and the number, which is in the title already.
@@ -240,26 +211,26 @@ List<(String, InlineStyle)> _clean(
   List<InlineStyle> styles,
   String label,
 ) {
-  bool cut(RegExp pattern) {
-    final matches = pattern.allMatches(text).toList();
-    for (final match in matches.reversed) {
+  void cut(String pattern) {
+    for (final match in RegExp(pattern).allMatches(text).toList().reversed) {
       text = text.replaceRange(match.start, match.end, '');
       styles.removeRange(match.start, match.end);
     }
-    return matches.isNotEmpty;
   }
 
-  cut(_invisible);
-  if (!cut(_leadingLink) && label.isNotEmpty) {
+  var lead = '$_link[.:)]?';
+  if (label.isNotEmpty) {
     // A letter on its own can be a word of the note.
     final after = _letter.hasMatch(label)
         ? r'(?:[.:)]+\s|\s*\n)'
         : r'[.:)]*(?:\s|$)';
     final number = RegExp.escape(label);
-    cut(RegExp('^\\s*(?:\\[$number\\]|\\($number\\)|$number$after)'));
+    lead += '|\\[$number\\]|\\($number\\)|$number$after';
   }
+  cut('[\u200b\u2060]');
+  cut('^\\s*(?:$lead)');
   cut(_link);
-  cut(_edges);
+  cut(r'^\s+|\s+$');
 
   final parts = <(String, InlineStyle)>[];
   var from = 0;

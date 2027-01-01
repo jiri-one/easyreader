@@ -12,14 +12,12 @@ class TextPanel extends StatefulWidget {
     super.key,
     required this.title,
     required this.text,
-    required this.atTop,
     required this.onClose,
     this.action,
   });
 
   final List<TextSpan> title;
   final List<TextSpan> text;
-  final bool atTop;
   final VoidCallback onClose;
   final Widget? action;
 
@@ -47,21 +45,10 @@ class TextPanelState extends State<TextPanel> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    const line = BorderSide(width: 1.5);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: widget.atTop
-            ? const Border(bottom: line)
-            : const Border(top: line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 2, 10, 12),
-        child: LayoutBuilder(builder: _content),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 2, 10, 12),
+    child: LayoutBuilder(builder: _content),
+  );
 
   Widget _content(BuildContext context, BoxConstraints box) {
     final span = TextSpan(

@@ -209,7 +209,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _back() {
     if (_hint || _bar != null || _selection != null) {
       _dismiss();
-    } else if (_reader.jumped && _reader.failure == null) {
+    } else if (_reader.jumped) {
       _return();
     } else {
       _books();
@@ -254,14 +254,14 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _dismiss();
       return;
     }
-    if (_selection?.bounds != null) {
-      if (_selection?.panel.currentState?.turn(direction) != true) {
+    if (_selection case final selection?) {
+      if (selection.bounds != null &&
+          selection.panel.currentState?.turn(direction) != true) {
         _keys.stop();
         _dismiss();
       }
       return;
     }
-    if (_selection != null) return;
     if (_bar != null) _dismiss();
     await _reader.turn(direction);
   }
@@ -449,31 +449,42 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     ),
   );
 
+  Widget _panel(ReaderSelection selection, Rect bounds) {
+    final above = _margin + bounds.top;
+    final below = _size.height - _margin - bounds.bottom;
+    final top = above > below - _statusHeight;
+    final space = max(_size.height * .3, top ? above : below);
+    const line = BorderSide(width: 1.5);
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: top ? 0 : null,
+      bottom: top ? null : 0,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: min(_size.height * .45, space)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: top ? const Border(bottom: line) : const Border(top: line),
+          ),
+          child: switch (selection) {
+            NoteSelection(:final note) => NotePanel(
+              panel: selection.panel,
+              note: note,
+              onClose: _dismiss,
+            ),
+            WordSelection(:final translation) => TranslationPanel(
+              panel: selection.panel,
+              translation: translation!,
+              onClose: _dismiss,
+            ),
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _body(PageLayout page) {
-    Widget? panel;
-    var top = false;
-    var limit = _size.height * .45;
-    if (_selection case final selection? when selection.bounds != null) {
-      final bounds = selection.bounds!;
-      final above = _margin + bounds.top;
-      final below = _size.height - _margin - bounds.bottom;
-      top = above > below - _statusHeight;
-      limit = min(limit, max(_size.height * .3, top ? above : below));
-      panel = switch (selection) {
-        NoteSelection() => NotePanel(
-          panel: selection.panel,
-          note: selection.note,
-          onClose: _dismiss,
-          atTop: top,
-        ),
-        WordSelection() => TranslationPanel(
-          panel: selection.panel,
-          translation: selection.translation!,
-          onClose: _dismiss,
-          atTop: top,
-        ),
-      };
-    }
     return Listener(
       onPointerSignal: _scroll,
       child: Stack(
@@ -517,17 +528,9 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          if (panel != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: top ? 0 : null,
-              bottom: top ? null : 0,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: limit),
-                child: panel,
-              ),
-            ),
+          if (_selection
+              case ReaderSelection(:final bounds?) && final selection)
+            _panel(selection, bounds),
           if (_hint) ReaderHint(close: _dismiss),
         ],
       ),

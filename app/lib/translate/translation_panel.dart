@@ -12,13 +12,11 @@ class TranslationPanel extends StatelessWidget {
     this.panel,
     required this.translation,
     required this.onClose,
-    required this.atTop,
   });
 
   final Key? panel;
   final Translation translation;
   final VoidCallback onClose;
-  final bool atTop;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -29,7 +27,6 @@ class TranslationPanel extends StatelessWidget {
         key: panel,
         title: _title(translation, s),
         text: _text(translation, s),
-        atTop: atTop,
         onClose: onClose,
         action: _action(translation, s, MediaQuery.sizeOf(context).width),
       );

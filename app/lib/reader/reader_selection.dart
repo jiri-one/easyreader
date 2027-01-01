@@ -47,15 +47,14 @@ class WordSelection extends ReaderSelection {
     this.bookLanguage,
     this.host,
   ) : super(page, anchor) {
-    _translation = _start();
+    translation = _start();
   }
 
   final TextRange anchor;
   final EasyDict client;
   final Host host;
   final String? bookLanguage;
-  Translation? _translation;
-  Translation? get translation => _translation;
+  Translation? translation;
 
   bool extend(Offset point) {
     if (bounds != null) return false;
@@ -68,8 +67,8 @@ class WordSelection extends ReaderSelection {
     final next = words == anchor ? anchor : page.withPunctuation(words);
     if (range == next) return false;
     range = next;
-    _translation?.dispose();
-    _translation = null;
+    translation?.dispose();
+    translation = null;
     return true;
   }
 
@@ -96,10 +95,10 @@ class WordSelection extends ReaderSelection {
 
   @override
   void release() {
-    _translation ??= _start();
+    translation ??= _start();
     super.release();
   }
 
   @override
-  void dispose() => _translation?.dispose();
+  void dispose() => translation?.dispose();
 }

@@ -498,17 +498,14 @@ class PageLayout {
   ];
 
   String text(TextRange range) {
-    final blocks = content.blocks;
     final out = StringBuffer();
-    for (var i = content.blockAt(range.start); i < blocks.length; i++) {
-      final b = blocks[i];
-      if (b.start >= range.end) break;
+    for (final b in content.blocksIn(range.start, range.end)) {
       if (b is TextBlock) {
         final start = max(0, range.start - b.start);
         final end = min(b.text.length, range.end - b.start);
         if (start < end) out.write(_withoutNotes(b, start, end));
       }
-      if (range.end >= b.end && i + 1 < blocks.length) out.writeln();
+      if (range.end >= b.end && b.end < content.length) out.writeln();
     }
     return out.toString().replaceAll(_invisible, '');
   }

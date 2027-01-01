@@ -657,11 +657,10 @@ void main() {
     final r = TestReader();
     final s = Screen(r);
     await s.show(tester);
-    Finder button(String label) =>
-        find.ancestor(of: find.text(label), matching: find.byType(EinkButton));
+    final back = find.widgetWithText(EinkButton, 'Back');
     await tester.tapAt(strip);
     await tester.pump();
-    expect(button('Back'), findsNothing);
+    expect(back, findsNothing);
     await tester.tapAt(right);
     for (final reopened in [false, true]) {
       await r.controller.jump(const LinkTarget(1, 'anchor'));
@@ -678,12 +677,12 @@ void main() {
       }
       await tester.tapAt(strip);
       await tester.pump();
-      expect(tester.getTopLeft(button('Back')).dx, 0);
+      expect(tester.getTopLeft(back).dx, 0);
       expect(
-        tester.getSize(button('Back')),
-        tester.getSize(button('Contents')),
+        tester.getSize(back),
+        tester.getSize(find.widgetWithText(EinkButton, 'Contents')),
       );
-      await tester.tap(button('Back'));
+      await tester.tap(back);
       await tester.pumpAndSettle();
       expect(s.number, 1);
       expect(find.byType(ReaderMenu), findsNothing);
@@ -848,12 +847,7 @@ void main() {
     );
     final rects = [
       for (final label in ['Books', 'In progress', 'Contents', 'Settings'])
-        tester.getRect(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(EinkButton),
-          ),
-        ),
+        tester.getRect(find.widgetWithText(EinkButton, label)),
     ];
     for (final (i, rect) in rects.indexed) {
       expect(rect.top, greaterThanOrEqualTo(tester.getRect(title).bottom));

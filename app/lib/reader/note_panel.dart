@@ -11,13 +11,11 @@ class NotePanel extends StatelessWidget {
     this.panel,
     required this.note,
     required this.onClose,
-    required this.atTop,
   });
 
   final Key? panel;
   final Note note;
   final VoidCallback onClose;
-  final bool atTop;
 
   @override
   Widget build(BuildContext context) => TextPanel(
@@ -41,7 +39,6 @@ class NotePanel extends StatelessWidget {
           ),
         ),
     ],
-    atTop: atTop,
     onClose: onClose,
   );
 }
