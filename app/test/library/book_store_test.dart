@@ -90,25 +90,20 @@ void main() {
   });
 
   test('a jump to either end of a book does not finish it', () {
-    bool inProgress(
-      BookPosition position,
-      double progress, {
-      List<BookPosition> back = const [],
-      int turns = 0,
-    }) => BookRecord(
-      id: 'a',
-      path: 'a.epub',
-      position: position,
-      progress: progress,
-      back: back,
-      turns: turns,
-    ).inProgress;
-    const end = BookPosition(3, 40), back = [BookPosition(1, 2)];
-    expect(inProgress(BookPosition.start, 0), isFalse);
-    expect(inProgress(BookPosition.start, 0, back: back), isTrue);
-    expect(inProgress(end, 1), isFalse);
-    expect(inProgress(end, 1, back: back), isTrue);
-    expect(inProgress(end, 1, back: back, turns: 1), isFalse);
+    for (final (position, progress) in [
+      (BookPosition.start, 0.1),
+      (const BookPosition(3, 40), 1.0),
+    ]) {
+      bool inProgress(List<BookPosition> back) => BookRecord(
+        id: 'a',
+        path: 'a.epub',
+        position: position,
+        progress: progress,
+        back: back,
+      ).inProgress;
+      expect(inProgress(const []), isFalse);
+      expect(inProgress(const [BookPosition(1, 2)]), isTrue);
+    }
   });
 
   test('one bad record harms neither the others nor the next save', () {
