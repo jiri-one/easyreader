@@ -474,22 +474,13 @@ class PageLayout {
     return TextRange(start: start, end: end);
   }
 
-  PageLink? linkAt(
-    Offset point, {
-    double slop = 0,
-    bool Function(PageLink)? where,
-  }) {
-    PageLink? best;
-    var distance = slop * slop;
-    for (final (rect, link) in _links) {
-      final delta = _distance(rect, point);
-      if (delta <= distance && where?.call(link) != false) {
-        distance = delta;
-        best = link;
-      }
-    }
-    return best;
-  }
+  /// The links within a distance from a point, the nearest first.
+  List<(double, PageLink)> linksAt(Offset point, {double slop = 0}) => [
+    for (final (rect, link) in _links)
+      if (_distance(rect, point) case final distance
+          when distance <= slop * slop)
+        (sqrt(distance), link),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
 
   double _distance(Rect box, Offset p) {
     final dx = p.dx - clampDouble(p.dx, box.left, box.right);

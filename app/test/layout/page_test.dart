@@ -282,9 +282,15 @@ void main() {
       page.wordAt(const Offset(400, 200), slop: double.infinity),
       range(6, 11),
     );
-    expect(page.linkAt(const Offset(40, 15)), (target: link, offset: 6));
-    expect(page.linkAt(const Offset(75, 15)), isNull);
-    expect(page.linkAt(const Offset(75, 15), slop: 6)?.target, link);
+    expect(page.linksAt(const Offset(40, 15)).single.$2, (
+      target: link,
+      offset: 6,
+    ));
+    expect(page.linksAt(const Offset(75, 15)), isEmpty);
+    expect(
+      page.linksAt(const Offset(75, 15), slop: 6).single.$1,
+      closeTo(5, .01),
+    );
     expect(page.languageAt(0), 'cs');
     expect(page.languageAt(8), 'sk');
     expect(page.text(range(0, 11)), 'one\na two’s');
@@ -403,6 +409,29 @@ void main() {
     expect(page.text(word), 'cooperate');
   });
 
+  test('the nearest link comes first', () {
+    const one = LinkTarget(1), two = LinkTarget(2);
+    final page = open(
+      pages(
+        Blocks()..add(
+          'a   b',
+          style: const BlockStyle(preformatted: true),
+          runs: const [
+            TextRun(1, InlineStyle(link: one)),
+            TextRun(4, InlineStyle()),
+            TextRun(5, InlineStyle(link: two)),
+          ],
+        ),
+      ),
+    );
+    List<LinkTarget> at(double x) => [
+      for (final (_, link) in page.linksAt(Offset(x, 5), slop: 20)) link.target,
+    ];
+    expect(at(22), [one, two]);
+    expect(at(28), [two, one]);
+    expect(at(8), [one]);
+  });
+
   test('a picture on its own leads to its link', () {
     const link = LinkTarget(0, 'n');
     const image = InlineImage('image', width: 20, height: 10);
@@ -419,7 +448,9 @@ void main() {
         const PageStyle(family: 'Ahem', fontSize: 10, size: Size(100, 60)),
       ),
     );
-    expect(page.linkAt(const Offset(50, 5)), (target: link, offset: 0));
+    expect(page.linksAt(const Offset(50, 5)), [
+      (0.0, (target: link, offset: 0)),
+    ]);
   });
 
   test(
