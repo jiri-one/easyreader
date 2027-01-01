@@ -5,6 +5,7 @@ import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/core/units.dart';
 import 'package:easyreader/epub/model.dart';
 import 'package:easyreader/platform/host.dart';
+import 'package:easyreader/reader/note_panel.dart';
 import 'package:easyreader/reader/reader_gestures.dart';
 import 'package:easyreader/translate/easydict.dart';
 import 'package:easyreader/reader/reader_menu.dart';
@@ -518,6 +519,137 @@ void main() {
       expect(s.books, 1);
     },
   );
+
+  Screen annotated(String note, {int line = 0}) {
+    final s = Screen(TestReader());
+    final at = line * 5 + 4;
+    final text = '${'word\n' * line}word2${'\nword' * (15 - line)}';
+    const mark = InlineStyle(
+      shift: TextShift.superscript,
+      link: LinkTarget(1, 'n'),
+    );
+    final notes = (Blocks()..add('2 $note')).list;
+    s.reader.book.chapters
+      ..[0] =
+          (Blocks()..add(
+                text,
+                runs: [
+                  TextRun(at, const InlineStyle()),
+                  TextRun(at + 1, mark),
+                  TextRun(text.length, const InlineStyle()),
+                ],
+              ))
+              .chapter
+      ..[1] = Chapter(
+        blocks: notes,
+        anchors: const {'n': 0},
+        parts: {'n': (start: 0, end: notes.last.end, own: true)},
+      );
+    return s;
+  }
+
+  testWidgets('a note opens over the page of its mark and leaves it in place', (
+    tester,
+  ) async {
+    final s = annotated('A village with a market.');
+    await s.show(tester, locale: 'cs');
+    final page = s.page;
+    final panel = find.byType(NotePanel);
+    for (final close in [
+      () => tester.tapAt(right),
+      () => tester.binding.handlePopRoute(),
+      () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+      () => tester.sendKeyEvent(LogicalKeyboardKey.pageDown),
+      () => tester.tap(find.byIcon(Icons.close)),
+    ]) {
+      await tester.tapAt(s.point(4, 5));
+      await tester.pump();
+      expect(panel, findsOneWidget);
+      expect(find.text('Poznámka 2'), findsOneWidget);
+      expect(
+        find.text('A village with a market.', findRichText: true),
+        findsOneWidget,
+      );
+      expect(tester.getBottomLeft(panel).dy, closeTo(viewport.height, .1));
+      expect(s.page.selection, const TextRange(start: 4, end: 5));
+      await close();
+      await tester.pump();
+      expect(panel, findsNothing);
+      expect(s.page.selection, TextRange.empty);
+    }
+    expect(s.page, page);
+    expect(s.reader.controller.canGoBack, isFalse);
+    expect(s.books, 0);
+  });
+
+  testWidgets('a long note low on the page is read in pages above its mark', (
+    tester,
+  ) async {
+    final s = annotated('village ' * 300, line: 15);
+    await s.show(tester);
+    final mark = s.point(15 * 5 + 4, 15 * 5 + 5);
+    await tester.tapAt(mark);
+    await tester.pump();
+    final panel = find.byType(NotePanel);
+    final rect = tester.getRect(panel);
+    expect(rect.top, 0);
+    expect(rect.bottom, lessThan(mark.dy));
+    Future<void> press(LogicalKeyboardKey key, String page) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: panel,
+          matching: find.textContaining(RegExp('^$page')),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    await press(LogicalKeyboardKey.pageDown, '2/');
+    await press(LogicalKeyboardKey.home, '1/');
+    await press(LogicalKeyboardKey.end, r'(\d+)/\1$');
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    expect(panel, findsNothing);
+    expect(s.number, 1);
+  });
+
+  for (final (link, taps) in [
+    ('the mark of a note', const {15: true, 17: false}),
+    ('another link', const {5: true, 15: false}),
+  ]) {
+    testWidgets('a tap beside $link can miss it by a little', (tester) async {
+      final s = annotated('A village with a market.', line: 8);
+      final chapters = s.reader.book.chapters;
+      final Chapter(:blocks, :anchors) = chapters[1];
+      final note = link != 'another link';
+      if (!note) chapters[1] = Chapter(blocks: blocks, anchors: anchors);
+      await s.show(tester);
+      const mark = TextRange(start: 8 * 5 + 4, end: 8 * 5 + 5);
+      final center = s.point(mark.start, mark.end);
+      final half = s.page.boxes(mark).single.width / 2;
+      for (final MapEntry(key: gap, value: hit) in taps.entries) {
+        await tester.tapAt(center + Offset(half + gap, 0));
+        await tester.pumpAndSettle();
+        expect(find.byType(NotePanel), findsExactly(note && hit ? 1 : 0));
+        expect(s.reader.controller.canGoBack, !note && hit);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('holding a word over an open note translates it', (tester) async {
+    final s = annotated('A village with a market.');
+    await s.show(tester);
+    await tester.tapAt(s.point(4, 5));
+    await tester.pump();
+    await tester.longPressAt(s.point(5, 9));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotePanel), findsNothing);
+    expect(find.byType(TranslationPanel), findsOneWidget);
+  });
 
   testWidgets('the menu returns from a jump, even after closing the book', (
     tester,

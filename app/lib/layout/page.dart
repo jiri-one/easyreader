@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/widgets.dart' show Characters;
 
 import '../epub/model.dart';
+import '../epub/note.dart';
 import 'hyphenation.dart';
 import 'page_style.dart';
 import 'widths.dart';
@@ -15,6 +16,9 @@ part 'lines.dart';
 part 'pagination.dart';
 part 'page_index.dart';
 part 'painting.dart';
+
+/// A link with its offset in the chapter.
+typedef PageLink = ({LinkTarget target, int offset});
 
 int _bit(String? language) {
   final index = patternLanguages.indexOf(language ?? '');
@@ -73,7 +77,7 @@ class Paginator {
     final at = resolve(entry.target, content);
     final blocks = content.blocks;
     if (at.chapter != entry.target.chapter || blocks.isEmpty) return at;
-    var i = _blockAt(blocks, at.offset);
+    var i = content.blockAt(at.offset);
     if (i == blocks.length) return null;
     // A number or a picture can stand above the linked heading.
     while (at.offset - blocks[i].start <= 100) {
@@ -203,7 +207,7 @@ class Paginator {
     final offset = chapter.anchors[id] ?? 0;
     // Some books mark a chapter in the empty lines above it, or even at the end
     // of the previous file.
-    final index = _blockAt(chapter.blocks, offset);
+    final index = chapter.blockAt(offset);
     if (index < chapter.blocks.length) {
       return BookPosition(
         target.chapter,
@@ -214,6 +218,13 @@ class Paginator {
         ? BookPosition(target.chapter + 1, 0)
         : BookPosition(target.chapter, offset);
   }
+
+  Note? note(PageLayout page, PageLink link) => findNote(
+    page._content,
+    page.chapter,
+    link.offset,
+    (chapter) => _current == chapter ? _content! : book.chapter(chapter),
+  );
 
   Size _imageSize(InlineImage image, double width, {bool cover = false}) {
     final raw = book.imageSize(image.path);

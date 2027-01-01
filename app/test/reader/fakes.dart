@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:easyreader/core/json_file.dart';
 import 'package:easyreader/core/settings.dart';
 import 'package:easyreader/epub/model.dart';
+import 'package:easyreader/epub/note.dart';
 import 'package:easyreader/layout/page.dart';
 import 'package:easyreader/layout/page_style.dart';
 import 'package:easyreader/library/book_store.dart';
@@ -114,6 +115,10 @@ class TestPaginator extends Paginator {
 
   @override
   BookPosition? next(PageLayout page) => super.next((page as TestPage).layout);
+
+  @override
+  Note? note(PageLayout page, PageLink link) =>
+      super.note((page as TestPage).layout, link);
 }
 
 class TestIndex extends PageIndex {
@@ -166,7 +171,7 @@ class TestPage extends Fake implements PageLayout {
   @override
   TextRange withPunctuation(TextRange range) => layout.withPunctuation(range);
   @override
-  LinkTarget? linkAt(Offset point, {double slop = 0}) =>
+  PageLink? linkAt(Offset point, {double slop = 0}) =>
       layout.linkAt(point, slop: slop);
   @override
   String text(TextRange range) => layout.text(range);

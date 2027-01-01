@@ -46,6 +46,14 @@
   "nextPage": "Next page",
   "noContents": "This book has no table of contents.",
   "noSubfolders": "There are no subfolders here.",
+  "note": "Note {mark}",
+  "@note": {
+    "placeholders": {
+      "mark": {
+        "type": "String"
+      }
+    }
+  },
   "notFound": "The dictionary has nothing for this word.",
   "nothingRead": "No book is in progress.",
   "openEasyDict": "Open in EasyDict",

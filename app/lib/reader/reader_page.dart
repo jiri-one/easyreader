@@ -16,6 +16,7 @@ import '../translate/easydict.dart';
 import '../translate/translation_panel.dart';
 import '../ui/button.dart';
 import '../ui/page_direction.dart';
+import 'note_panel.dart';
 import 'page_keys.dart';
 import 'reader_controller.dart';
 import 'reader_gestures.dart';
@@ -53,7 +54,6 @@ enum _Bar { menu, status }
 
 class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   final _focus = FocusNode(skipTraversal: true);
-  final _panel = GlobalKey<TranslationPanelState>();
   late final _keys = PageKeys(_turn);
   ReaderController get _reader => widget.controller;
   Settings get _settings => _reader.settings;
@@ -254,8 +254,8 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
       _dismiss();
       return;
     }
-    if (_selection?.panel != null) {
-      if (_panel.currentState?.turn(direction) != true) {
+    if (_selection?.bounds != null) {
+      if (_selection?.panel.currentState?.turn(direction) != true) {
         _keys.stop();
         _dismiss();
       }
@@ -268,7 +268,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
 
   void _edge(bool first) {
     _keys.stop();
-    if (_selection?.panel != null) {
+    if (_selection?.bounds != null) {
       unawaited(_turn(first ? -0x7fffffff : 0x7fffffff));
     } else {
       _dismiss();
@@ -339,13 +339,17 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
         : point.dy >= _size.height - edge && _statusHidden
         ? _Bar.status
         : null;
-    final target = _reader.page?.linkAt(
-      _local(point),
-      slop: bar == null ? 6 : 0,
-    );
-    if (target != null) {
+    PageLink? link(double slop) =>
+        _reader.page?.linkAt(_local(point), slop: bar == null ? slop : 0);
+    // A mark is small, and a note opened by mistake costs less than a jump.
+    final near = link(16);
+    final note = near == null ? null : _reader.note(near);
+    if (note != null) {
       _keys.stop();
-      unawaited(_reader.jump(target));
+      setState(() => _selection = NoteSelection(_reader.page!, note));
+    } else if (link(6) case final link?) {
+      _keys.stop();
+      unawaited(_reader.jump(link.target));
     } else if (bar != null) {
       _show(bar);
     } else {
@@ -360,7 +364,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
     if (range == null) return false;
     setState(() {
       _clearSelection();
-      _selection = ReaderSelection(
+      _selection = WordSelection(
         page,
         range,
         widget.easyDict,
@@ -372,7 +376,10 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   }
 
   void _extend(Offset point) {
-    if (_selection?.extend(_local(point)) ?? false) setState(() {});
+    final selection = _selection;
+    if (selection is WordSelection && selection.extend(_local(point))) {
+      setState(() {});
+    }
   }
 
   void _scroll(PointerSignalEvent event) {
@@ -443,14 +450,29 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   );
 
   Widget _body(PageLayout page) {
-    final panel = _selection?.panel;
+    Widget? panel;
     var top = false;
     var limit = _size.height * .45;
-    if (_selection?.bounds case final bounds?) {
+    if (_selection case final selection? when selection.bounds != null) {
+      final bounds = selection.bounds!;
       final above = _margin + bounds.top;
       final below = _size.height - _margin - bounds.bottom;
       top = above > below - _statusHeight;
       limit = min(limit, max(_size.height * .3, top ? above : below));
+      panel = switch (selection) {
+        NoteSelection() => NotePanel(
+          panel: selection.panel,
+          note: selection.note,
+          onClose: _dismiss,
+          atTop: top,
+        ),
+        WordSelection() => TranslationPanel(
+          panel: selection.panel,
+          translation: selection.translation!,
+          onClose: _dismiss,
+          atTop: top,
+        ),
+      };
     }
     return Listener(
       onPointerSignal: _scroll,
@@ -503,12 +525,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               bottom: top ? null : 0,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: limit),
-                child: TranslationPanel(
-                  key: _panel,
-                  translation: panel,
-                  onClose: _dismiss,
-                  atTop: top,
-                ),
+                child: panel,
               ),
             ),
           if (_hint) ReaderHint(close: _dismiss),

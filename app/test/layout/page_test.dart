@@ -282,9 +282,9 @@ void main() {
       page.wordAt(const Offset(400, 200), slop: double.infinity),
       range(6, 11),
     );
-    expect(page.linkAt(const Offset(40, 15)), link);
+    expect(page.linkAt(const Offset(40, 15)), (target: link, offset: 6));
     expect(page.linkAt(const Offset(75, 15)), isNull);
-    expect(page.linkAt(const Offset(75, 15), slop: 6), link);
+    expect(page.linkAt(const Offset(75, 15), slop: 6)?.target, link);
     expect(page.languageAt(0), 'cs');
     expect(page.languageAt(8), 'sk');
     expect(page.text(range(0, 11)), 'one\na two’s');
@@ -419,7 +419,32 @@ void main() {
         const PageStyle(family: 'Ahem', fontSize: 10, size: Size(100, 60)),
       ),
     );
-    expect(page.linkAt(const Offset(50, 5)), link);
+    expect(page.linkAt(const Offset(50, 5)), (target: link, offset: 0));
+  });
+
+  test('a note is read without leaving the chapter of its mark', () {
+    const mark = InlineStyle(
+      shift: TextShift.superscript,
+      link: LinkTarget(1, 'n'),
+    );
+    final text = Blocks()
+      ..add('Word1', runs: const [TextRun(4, InlineStyle()), TextRun(5, mark)]);
+    final notes = Chapter(
+      blocks: (Blocks()..add('1 Text')).list,
+      anchors: const {'n': 0},
+      parts: const {'n': (start: 0, end: 7, own: true)},
+    );
+    final book = TestBook([text.chapter, notes]);
+    final paginator = Paginator(
+      book,
+      const PageStyle(family: 'Ahem', fontSize: 10, size: Size(100, 60)),
+    );
+    final page = open(paginator);
+    final note = paginator.note(page, page.linkAt(const Offset(45, 5))!)!;
+    expect(note.text.single.$1, 'Text');
+    expect((note.start, note.end), (4, 5));
+    paginator.page(BookPosition.start).dispose();
+    expect(book.reads, [0, 1]);
   });
 
   test(

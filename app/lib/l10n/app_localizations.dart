@@ -371,6 +371,12 @@ abstract class AppLocalizations {
   /// **'There are no subfolders here.'**
   String get noSubfolders;
 
+  /// No description provided for @note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note {mark}'**
+  String note(String mark);
+
   /// No description provided for @notFound.
   ///
   /// In en, this message translates to:

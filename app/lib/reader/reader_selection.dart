@@ -1,31 +1,61 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/widgets.dart' show GlobalKey;
+
+import '../epub/note.dart';
 import '../layout/page.dart';
 import '../platform/host.dart';
 import '../translate/easydict.dart';
 import '../translate/translation.dart';
+import 'text_panel.dart';
 
-class ReaderSelection {
-  ReaderSelection(
-    this.page,
+sealed class ReaderSelection {
+  ReaderSelection(this.page, this.range);
+
+  final PageLayout page;
+  final panel = GlobalKey<TextPanelState>();
+  TextRange range;
+
+  /// Set when the panel is open.
+  Rect? bounds;
+
+  void release() {
+    final boxes = page.boxes(range);
+    bounds = boxes.isEmpty
+        ? Rect.zero
+        : boxes.first.expandToInclude(boxes.last);
+  }
+
+  void dispose() {}
+}
+
+class NoteSelection extends ReaderSelection {
+  NoteSelection(PageLayout page, this.note)
+    : super(page, TextRange(start: note.start, end: note.end)) {
+    release();
+  }
+
+  final Note note;
+}
+
+class WordSelection extends ReaderSelection {
+  WordSelection(
+    PageLayout page,
     this.anchor,
     this.client,
     this.bookLanguage,
     this.host,
-  ) : range = anchor {
+  ) : super(page, anchor) {
     _translation = _start();
   }
 
-  final PageLayout page;
   final TextRange anchor;
   final EasyDict client;
   final Host host;
   final String? bookLanguage;
-  TextRange range;
   Translation? _translation;
-  Rect? bounds;
-  Translation? get panel => bounds == null ? null : _translation;
+  Translation? get translation => _translation;
 
   bool extend(Offset point) {
     if (bounds != null) return false;
@@ -64,13 +94,12 @@ class ReaderSelection {
     );
   }
 
+  @override
   void release() {
     _translation ??= _start();
-    final boxes = page.boxes(range);
-    bounds = boxes.isEmpty
-        ? Rect.zero
-        : boxes.first.expandToInclude(boxes.last);
+    super.release();
   }
 
+  @override
   void dispose() => _translation?.dispose();
 }

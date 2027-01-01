@@ -153,6 +153,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get noSubfolders => 'Nejsou tu žádné podsložky.';
 
   @override
+  String note(String mark) {
+    return 'Poznámka $mark';
+  }
+
+  @override
   String get notFound => 'Slovník k tomuto slovu nic nemá.';
 
   @override
