@@ -7,6 +7,8 @@ class BookRecord {
     required this.path,
     required this.position,
     required this.progress,
+    this.back = const [],
+    this.turns = 0,
     this.title,
     this.read,
   });
@@ -15,6 +17,12 @@ class BookRecord {
   final String path;
   final BookPosition position;
   final double progress;
+
+  /// The places to return to after jumps, the nearest one last.
+  final List<BookPosition> back;
+
+  /// Pages turned since the last jump.
+  final int turns;
 
   /// Set for a copy, whose file name says nothing about the book.
   final String? title;
@@ -27,6 +35,12 @@ class BookRecord {
     'chapter': position.chapter,
     'offset': position.offset,
     'progress': progress,
+    if (back.isNotEmpty) ...{
+      'back': [
+        for (final place in back) [place.chapter, place.offset],
+      ],
+      'turns': turns,
+    },
     'title': ?title,
     'read': ?read?.millisecondsSinceEpoch,
   };
@@ -59,6 +73,17 @@ class BookStore {
           path: path,
           position: BookPosition(chapter, offset),
           progress: progress.clamp(0, 1).toDouble(),
+          back: [
+            if (json['back'] case final List<Object?> places)
+              for (final place in places)
+                if (place case [final int chapter, final int offset]
+                    when chapter >= 0 && offset >= 0)
+                  BookPosition(chapter, offset),
+          ],
+          turns: switch (json['turns']) {
+            final int turns => turns,
+            _ => 0,
+          },
           title: switch (json['title']) {
             final String title => title,
             _ => null,

@@ -209,12 +209,17 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
   void _back() {
     if (_hint || _bar != null || _selection != null) {
       _dismiss();
-    } else if (_reader.canGoBack && _reader.failure == null) {
-      _keys.stop();
-      unawaited(_reader.back());
+    } else if (_reader.jumped && _reader.failure == null) {
+      _return();
     } else {
       _books();
     }
+  }
+
+  void _return() {
+    _keys.stop();
+    if (_bar != null) _dismiss();
+    unawaited(_reader.back());
   }
 
   Future<void> _open(Future<void> Function() action) async {
@@ -460,6 +465,7 @@ class _ReaderPageState extends State<ReaderPage> with WidgetsBindingObserver {
               top: 0,
               child: ReaderMenu(
                 title: _reader.book!.title,
+                onBack: _reader.canGoBack ? _return : null,
                 onBooks: _books,
                 onReading: () => _open(widget.onReading),
                 onContents: _contents,

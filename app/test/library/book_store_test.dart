@@ -73,10 +73,27 @@ void main() {
     expect(recent.map((book) => book.read), [null, day]);
   });
 
+  test('the places to return to are saved with the book', () {
+    const back = [BookPosition.start, BookPosition(3, 40)];
+    open().save(
+      const BookRecord(
+        id: 'a',
+        path: 'a.epub',
+        position: BookPosition(1, 2),
+        progress: 0.5,
+        back: back,
+        turns: 7,
+      ),
+    );
+    expect(open().byId('a')?.back, back);
+    expect(open().byId('a')?.turns, 7);
+  });
+
   test('one bad record harms neither the others nor the next save', () {
     File(path).writeAsStringSync('''{
       "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5,
-        "title": 7, "read": 9223372036854775807},
+        "title": 7, "read": 9223372036854775807, "turns": "x",
+        "back": [[1, -1], [1], "x", {}, [0, 3]]},
       "endless": {"path": "a.epub", "chapter": 0, "offset": 0, "progress": 1e309,
         "read": -9223372036854775808},
       "negative": {"path": "b.epub", "chapter": -1, "offset": 0, "progress": 0},
@@ -86,6 +103,8 @@ void main() {
     expect(store.byId('endless')?.progress, 1);
     expect(store.byId('endless')?.read, isNull);
     expect([store.byId('good')?.title, store.byId('good')?.read], [null, null]);
+    expect(store.byId('good')?.back, const [BookPosition(0, 3)]);
+    expect(store.byId('good')?.turns, 0);
     expect([store.byId('negative'), store.byId('short')], [null, null]);
     store.save(record('new', 'new.epub', 0.1));
     expect(open().byId('good')?.position, const BookPosition(1, 2));

@@ -15,6 +15,9 @@ import 'page_cache.dart';
 
 enum ReaderFailure { protected, missing, broken }
 
+// Later, a return would only lose the page that is being read.
+const _turnsToReturn = 50;
+
 class ReaderController extends ChangeNotifier {
   ReaderController({
     required this.path,
@@ -47,6 +50,8 @@ class ReaderController extends ChangeNotifier {
   String? _unsavedBookId;
   String? _title;
   Completer<void>? _lastTurn;
+  int _turns = 0;
+  int _restored = 0;
   int _revision = 0;
   int _number = 1;
   int _count = 1;
@@ -71,6 +76,9 @@ class ReaderController extends ChangeNotifier {
   int get percent => min(_exact ? 100 : 99, 100 * _number ~/ _count);
   bool get canGoBack => _history.isNotEmpty;
 
+  /// Back must lead out of a book that was opened after its last jump.
+  bool get jumped => _history.length > _restored;
+
   Future<void> _open() async {
     final book = await openBook(path);
     if (_disposed) {
@@ -80,13 +88,13 @@ class ReaderController extends ChangeNotifier {
     _book = book;
     if (path.startsWith('$dataDirectory/')) _title = book.title;
     if (book.chapterCount == 0) throw const EpubException('Empty book');
-    final saved = store.byId(book.id)?.position;
-    if (saved != null &&
-        saved.chapter >= 0 &&
-        saved.chapter < book.chapterCount &&
-        saved.offset >= 0) {
-      _position = saved;
-    }
+    final saved = store.byId(book.id);
+    if (saved == null) return;
+    bool exists(BookPosition place) => place.chapter < book.chapterCount;
+    if (exists(saved.position)) _position = saved.position;
+    _history.addAll(saved.back.where(exists));
+    _restored = _history.length;
+    _turns = saved.turns;
   }
 
   Future<void> layout(PageStyle style) async {
@@ -239,9 +247,11 @@ class ReaderController extends ChangeNotifier {
       final destination = paginator.page(start);
       if (returning) {
         _history.removeLast();
+        _restored = min(_restored, _history.length);
       } else if (start != BookPosition(_page!.chapter, _page!.start)) {
         _history.add(_position);
       }
+      _turns = 0;
       _show(destination, anchor: target);
     } catch (error) {
       if (_revision == revision) _fail(error);
@@ -264,6 +274,10 @@ class ReaderController extends ChangeNotifier {
       }
     }).ignore();
     _numbers(turn);
+    if (turn != 0 && ++_turns > _turnsToReturn) {
+      _history.clear();
+      _restored = 0;
+    }
     _unsavedBookId = _book!.id;
     notifyListeners();
     _afterPaint(() {
@@ -302,6 +316,8 @@ class ReaderController extends ChangeNotifier {
           path: path,
           position: _position,
           progress: progress,
+          back: _history.sublist(max(0, _history.length - 10)),
+          turns: _turns,
           title: _title,
           read: DateTime.now(),
         ),

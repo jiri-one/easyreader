@@ -210,6 +210,59 @@ void main() {
     await paint(tester);
   });
 
+  testWidgets('the place before a jump survives closing the book', (
+    tester,
+  ) async {
+    final r = TestReader();
+    await r.controller.layout(normal);
+    await r.controller.turn(1);
+    await r.controller.jump(const LinkTarget(1, 'anchor'));
+    expect(r.controller.jumped, true);
+    await paint(tester);
+    r.controller.dispose();
+    final c = r.controller = r.create();
+    await c.layout(normal);
+    expect(c.position, const BookPosition(1, 120));
+    expect([c.canGoBack, c.jumped], [true, false]);
+    await c.end();
+    expect(c.jumped, true);
+    await c.back();
+    expect([c.canGoBack, c.jumped], [true, false]);
+    await c.back();
+    expect(c.position, r.book.second);
+    expect(c.canGoBack, false);
+    await c.end();
+    expect(c.jumped, true);
+    await paint(tester);
+  });
+
+  testWidgets('a jump is forgotten after fifty pages, also of two sessions', (
+    tester,
+  ) async {
+    final r = TestReader();
+    Future<void> read(int pages) async {
+      for (var i = 0; i < pages; i++) {
+        await r.controller.turn(i.isEven ? 1 : -1);
+      }
+      await paint(tester);
+    }
+
+    await r.controller.layout(normal);
+    await read(60);
+    await r.controller.jump(const LinkTarget(1));
+    await read(30);
+    r.controller.dispose();
+    r.controller = r.create();
+    await r.controller.layout(normal);
+    await read(20);
+    expect(r.controller.canGoBack, true);
+    await read(1);
+    expect(r.controller.canGoBack, false);
+    await r.controller.home();
+    expect(r.controller.jumped, true);
+    await paint(tester);
+  });
+
   testWidgets('an estimate stays still until the final count', (tester) async {
     final r = TestReader()..counting = Completer<void>();
     final c = r.controller;

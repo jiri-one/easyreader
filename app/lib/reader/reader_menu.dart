@@ -10,6 +10,7 @@ class ReaderMenu extends StatelessWidget {
   const ReaderMenu({
     super.key,
     required this.title,
+    required this.onBack,
     required this.onBooks,
     required this.onReading,
     required this.onContents,
@@ -17,6 +18,7 @@ class ReaderMenu extends StatelessWidget {
   });
 
   final String title;
+  final VoidCallback? onBack;
   final VoidCallback onBooks;
   final VoidCallback onReading;
   final VoidCallback onContents;
@@ -77,6 +79,8 @@ class ReaderMenu extends StatelessWidget {
               child: IntrinsicWidth(
                 child: Row(
                   children: [
+                    if (onBack case final onBack?)
+                      item(Icons.undo, s.back, onBack),
                     item(Icons.library_books_outlined, s.books, onBooks),
                     item(Icons.history, s.reading, onReading),
                     item(Icons.format_list_bulleted, s.contents, onContents),

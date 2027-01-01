@@ -519,6 +519,46 @@ void main() {
     },
   );
 
+  testWidgets('the menu returns from a jump, even after closing the book', (
+    tester,
+  ) async {
+    final r = TestReader();
+    final s = Screen(r);
+    await s.show(tester);
+    Finder button(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(EinkButton));
+    await tester.tapAt(strip);
+    await tester.pump();
+    expect(button('Back'), findsNothing);
+    await tester.tapAt(right);
+    for (final reopened in [false, true]) {
+      await r.controller.jump(const LinkTarget(1, 'anchor'));
+      await tester.pumpAndSettle();
+      expect(s.number, 5);
+      if (reopened) {
+        final closed = r.controller;
+        r.controller = r.create();
+        await s.show(tester);
+        closed.dispose();
+        expect(s.number, 5);
+        await tester.binding.handlePopRoute();
+        expect(s.books, 1);
+      }
+      await tester.tapAt(strip);
+      await tester.pump();
+      expect(tester.getTopLeft(button('Back')).dx, 0);
+      expect(
+        tester.getSize(button('Back')),
+        tester.getSize(button('Contents')),
+      );
+      await tester.tap(button('Back'));
+      await tester.pumpAndSettle();
+      expect(s.number, 1);
+      expect(find.byType(ReaderMenu), findsNothing);
+      expect(r.controller.canGoBack, isFalse);
+    }
+  });
+
   testWidgets('the last letter of a slanted line reaches into the margin', (
     tester,
   ) async {
