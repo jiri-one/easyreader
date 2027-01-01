@@ -201,6 +201,14 @@ void main() {
     expect(tap(book, chapter: 1), isNull);
   });
 
+  test('a number without a place for a way back opens no other chapter', () {
+    final content = open('<p>Page <a href="n.xhtml">1</a></p>').chapter(0);
+    expect(
+      findNote(content, 0, 5, (_) => fail('The chapter was read')),
+      isNull,
+    );
+  });
+
   test('only the number before the text is dropped', () {
     String? note(String mark, String text) => read(
       tap(

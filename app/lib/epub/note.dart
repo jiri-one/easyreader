@@ -88,23 +88,27 @@ Note? findNote(
       !mark.sure && (mark.first || !_number.hasMatch(mark.label))) {
     return null;
   }
+  // A link back from a note looks the same when the mark begins a line.
+  if (mark.first && link.chapter < chapter) return null;
+  bool isHere(int? at) => at != null && content.blockAt(at) == index;
+  // Only a link back proves a number. Without a place for it, reading the other
+  // chapter would only delay the jump.
+  if (!mark.sure && !content.anchors.values.any(isHere)) return null;
 
   final here = link.chapter == chapter;
   final notes = here ? content : open(link.chapter);
   final range = _range(notes, mark, here ? offset : null);
   if (range == null) return null;
   final (start, end) = range;
-  // A link back from a note looks the same when the mark begins a line.
-  final back = here ? start <= offset : link.chapter < chapter;
-  if (mark.first && back || here && start <= offset && offset < end) {
-    return null;
-  }
+  if (here && start <= offset && (mark.first || offset < end)) return null;
 
-  final raw = _read(notes, start, end, mark, (link) {
-    if (link == null || link.chapter != chapter) return false;
-    final at = content.anchors[link.anchor];
-    return at != null && content.blockAt(at) == index;
-  });
+  final raw = _read(
+    notes,
+    start,
+    end,
+    mark,
+    (link) => link?.chapter == chapter && isHere(content.anchors[link?.anchor]),
+  );
   if (raw == null) return null;
   final text = _clean(raw.$1, raw.$2, mark.label);
   return text.isEmpty
