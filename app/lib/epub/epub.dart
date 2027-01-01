@@ -34,6 +34,7 @@ class EpubBook implements Book {
   final EpubPackage _package;
   final _sheets = <String, StyleSheet>{};
   final _sizes = <String, (int, int)?>{};
+  (int, Chapter)? _last;
   EpubArchive get _zip => _package.zip;
 
   @override
@@ -70,9 +71,15 @@ class EpubBook implements Book {
 
   @override
   Chapter chapter(int index) {
+    // A tap on a link looks for a note first and then often jumps.
+    if (_last case (final last, final chapter) when last == index) {
+      return chapter;
+    }
     final path = _package.paths[index];
     try {
-      return ChapterReader(_package, path, _sheets).read();
+      final chapter = ChapterReader(_package, path, _sheets).read();
+      _last = (index, chapter);
+      return chapter;
     } on EpubException {
       rethrow;
     } on Exception catch (e) {

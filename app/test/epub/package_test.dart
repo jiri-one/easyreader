@@ -132,6 +132,11 @@ void main() {
     },
   );
 
+  test('a chapter asked for twice in a row is read once', () {
+    final book = openBook('<p>Text</p>');
+    expect(book.chapter(0), same(book.chapter(0)));
+  });
+
   test('a body link includes a nonlinear chapter and its own links', () {
     final b = openBook(
       '<a href="./ch3.xhtml#note">1</a>',
