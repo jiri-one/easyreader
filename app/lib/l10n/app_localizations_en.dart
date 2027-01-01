@@ -153,11 +153,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSubfolders => 'There are no subfolders here.';
 
   @override
-  String note(String mark) {
-    return 'Note $mark';
-  }
-
-  @override
   String get notFound => 'The dictionary has nothing for this word.';
 
   @override

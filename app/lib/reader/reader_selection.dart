@@ -1,60 +1,31 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:flutter/widgets.dart' show GlobalKey;
-
-import '../epub/note.dart';
 import '../layout/page.dart';
 import '../platform/host.dart';
 import '../translate/easydict.dart';
 import '../translate/translation.dart';
-import 'text_panel.dart';
 
-sealed class ReaderSelection {
-  ReaderSelection(this.page, this.range);
-
-  final PageLayout page;
-  final panel = GlobalKey<TextPanelState>();
-  TextRange range;
-
-  /// Set when the panel is open.
-  Rect? bounds;
-
-  void release() {
-    final boxes = page.boxes(range);
-    bounds = boxes.isEmpty
-        ? Rect.zero
-        : boxes.first.expandToInclude(boxes.last);
-  }
-
-  void dispose() {}
-}
-
-class NoteSelection extends ReaderSelection {
-  NoteSelection(PageLayout page, this.note)
-    : super(page, TextRange(start: note.start, end: note.end)) {
-    release();
-  }
-
-  final Note note;
-}
-
-class WordSelection extends ReaderSelection {
-  WordSelection(
-    PageLayout page,
+class ReaderSelection {
+  ReaderSelection(
+    this.page,
     this.anchor,
     this.client,
     this.bookLanguage,
     this.host,
-  ) : super(page, anchor) {
-    translation = _start();
+  ) : range = anchor {
+    _translation = _start();
   }
 
+  final PageLayout page;
   final TextRange anchor;
   final EasyDict client;
   final Host host;
   final String? bookLanguage;
-  Translation? translation;
+  TextRange range;
+  Translation? _translation;
+  Rect? bounds;
+  Translation? get panel => bounds == null ? null : _translation;
 
   bool extend(Offset point) {
     if (bounds != null) return false;
@@ -67,8 +38,8 @@ class WordSelection extends ReaderSelection {
     final next = words == anchor ? anchor : page.withPunctuation(words);
     if (range == next) return false;
     range = next;
-    translation?.dispose();
-    translation = null;
+    _translation?.dispose();
+    _translation = null;
     return true;
   }
 
@@ -93,12 +64,13 @@ class WordSelection extends ReaderSelection {
     );
   }
 
-  @override
   void release() {
-    translation ??= _start();
-    super.release();
+    _translation ??= _start();
+    final boxes = page.boxes(range);
+    bounds = boxes.isEmpty
+        ? Rect.zero
+        : boxes.first.expandToInclude(boxes.last);
   }
 
-  @override
-  void dispose() => translation?.dispose();
+  void dispose() => _translation?.dispose();
 }

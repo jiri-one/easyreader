@@ -8,7 +8,6 @@ import 'package:flutter/scheduler.dart';
 import '../core/settings.dart';
 import '../epub/model.dart';
 import '../epub/epub.dart';
-import '../epub/note.dart';
 import '../layout/page.dart';
 import '../layout/page_style.dart';
 import '../library/book_store.dart';
@@ -203,17 +202,6 @@ class ReaderController extends ChangeNotifier {
       if (_ready && _page == page) _next = paginator.page(start);
     } on Exception {
       // Report a bad page only when the reader turns to it.
-    }
-  }
-
-  Note? note(PageLink link) {
-    if (!_ready) return null;
-    final page = _page!;
-    try {
-      return findNote(page.content, page.chapter, link.offset, _book!.chapter);
-    } on Exception {
-      // The jump to a damaged chapter reports it.
-      return null;
     }
   }
 

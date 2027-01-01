@@ -71,12 +71,10 @@ class Paragraph {
         (isBlank ? 0 : 1);
   }
 
-  /// Only the first of equal anchors counts.
-  bool anchor(String name, int offset) {
-    if (name.isEmpty || _anchors.containsKey(name)) return false;
+  void anchor(String? name, int offset) {
+    if (name == null || name.isEmpty || _anchors.containsKey(name)) return;
     _anchors[name] = offset + _text.length;
     if (_pending != null) (_afterSpace ??= []).add(name);
-    return true;
   }
 
   void _use(InlineStyle style) {

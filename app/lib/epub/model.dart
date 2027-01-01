@@ -68,41 +68,13 @@ abstract interface class Book {
   void close();
 }
 
-/// The block that bears an anchor, or the one around its paragraph, and the
-/// marker of a list before its text.
-typedef Part = ({int start, int end, bool own, String? marker});
-
 class Chapter {
-  const Chapter({
-    required this.blocks,
-    this.anchors = const {},
-    this.parts = const {},
-  });
+  const Chapter({required this.blocks, this.anchors = const {}});
 
   final List<Block> blocks;
   final Map<String, int> anchors;
 
-  /// Nothing else tells where a note ends.
-  final Map<String, Part> parts;
-
   int get length => blocks.isEmpty ? 0 : blocks.last.end;
-
-  int blockAt(int offset) {
-    var lo = 0;
-    var hi = blocks.length;
-    while (lo < hi) {
-      final mid = (lo + hi) >> 1;
-      if (blocks[mid].end <= offset) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-    return lo;
-  }
-
-  Iterable<Block> blocksIn(int start, int end) =>
-      blocks.skip(blockAt(start)).takeWhile((block) => block.start < end);
 }
 
 sealed class Block {

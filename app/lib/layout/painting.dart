@@ -108,9 +108,7 @@ class _Item {
     if (row == null) {
       if (block case ImageBlock(:final image, :final link)) {
         page._pictures.add(_Picture(image.path, rect!));
-        if (link != null) {
-          page._links.add((rect!, (target: link, offset: block.start)));
-        }
+        if (link != null) page._links.add((rect!, link));
       }
       return;
     }
@@ -247,12 +245,7 @@ class _Item {
         TextRange(start: block.start + span.start, end: block.start + span.end),
       );
       if (box == null) continue;
-      if (span.style.link case final link?) {
-        page._links.add((
-          box,
-          (target: link, offset: block.start + span.start),
-        ));
-      }
+      if (span.style.link case final link?) page._links.add((box, link));
       if (span.style.shift != TextShift.none) {
         final dy = span.style.shift == TextShift.superscript ? -0.37 : 0.17;
         (_shifts ??= []).add((box, style.fontSize * span.style.scale * dy));
@@ -347,20 +340,22 @@ class PageLayout {
   PageLayout._(
     this.chapter,
     this.start,
-    this.content,
+    this._content,
     this._language,
     this._size,
   );
   final int chapter;
   final int start;
   late final int end;
-  final Chapter content;
+  final Chapter _content;
   final String? _language;
   final Size _size;
   final _items = <_Item>[];
   final _pictures = <_Picture>[];
-  final _links = <(Rect, PageLink)>[];
+  final _links = <(Rect, LinkTarget)>[];
   late final Future<void>? images;
+
+  Map<String, int> get anchors => _content.anchors;
 
   void _finish(Paginator paginator, int end) {
     this.end = end;
@@ -451,16 +446,16 @@ class PageLayout {
 
   /// Adds the quotes and punctuation that the translator needs to see.
   TextRange withPunctuation(TextRange range) {
-    final blocks = content.blocks;
+    final blocks = _content.blocks;
     var TextRange(:start, :end) = range;
-    if (blocks[content.blockAt(start)] case final TextBlock block) {
+    if (blocks[_blockAt(blocks, start)] case final TextBlock block) {
       bool opens(String c) => _quotes.contains(c) || '([{（【'.contains(c);
       while (start > block.start &&
           opens(block.text[start - block.start - 1])) {
         start--;
       }
     }
-    if (blocks[content.blockAt(end - 1)] case final TextBlock block) {
+    if (blocks[_blockAt(blocks, end - 1)] case final TextBlock block) {
       bool closes(String c) => _quotes.contains(c) || _closing.contains(c);
       final text = _withoutNotes(block, 0, block.text.length);
       for (var i = end - block.start; i < text.length; i++) {
@@ -474,13 +469,18 @@ class PageLayout {
     return TextRange(start: start, end: end);
   }
 
-  /// The links within a distance from a point, the nearest first.
-  List<(double, PageLink)> linksAt(Offset point, {double slop = 0}) => [
-    for (final (rect, link) in _links)
-      if (_distance(rect, point) case final distance
-          when distance <= slop * slop)
-        (sqrt(distance), link),
-  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  LinkTarget? linkAt(Offset point, {double slop = 0}) {
+    LinkTarget? best;
+    var distance = slop * slop;
+    for (final (rect, target) in _links) {
+      final delta = _distance(rect, point);
+      if (delta <= distance) {
+        distance = delta;
+        best = target;
+      }
+    }
+    return best;
+  }
 
   double _distance(Rect box, Offset p) {
     final dx = p.dx - clampDouble(p.dx, box.left, box.right);
@@ -493,21 +493,24 @@ class PageLayout {
   ];
 
   String text(TextRange range) {
+    final blocks = _content.blocks;
     final out = StringBuffer();
-    for (final b in content.blocksIn(range.start, range.end)) {
+    for (var i = _blockAt(blocks, range.start); i < blocks.length; i++) {
+      final b = blocks[i];
+      if (b.start >= range.end) break;
       if (b is TextBlock) {
         final start = max(0, range.start - b.start);
         final end = min(b.text.length, range.end - b.start);
         if (start < end) out.write(_withoutNotes(b, start, end));
       }
-      if (range.end >= b.end && b.end < content.length) out.writeln();
+      if (range.end >= b.end && i + 1 < blocks.length) out.writeln();
     }
     return out.toString().replaceAll(_invisible, '');
   }
 
   String? languageAt(int offset) {
-    final blocks = content.blocks;
-    final i = content.blockAt(offset);
+    final blocks = _content.blocks;
+    final i = _blockAt(blocks, offset);
     if (i < blocks.length) {
       if (blocks[i] case TextBlock(:final language)) {
         return language ?? _language;

@@ -16,8 +16,6 @@ part 'pagination.dart';
 part 'page_index.dart';
 part 'painting.dart';
 
-typedef PageLink = ({LinkTarget target, int offset});
-
 int _bit(String? language) {
   final index = patternLanguages.indexOf(language ?? '');
   return index == -1 ? 0 : 1 << index;
@@ -75,7 +73,7 @@ class Paginator {
     final at = resolve(entry.target, content);
     final blocks = content.blocks;
     if (at.chapter != entry.target.chapter || blocks.isEmpty) return at;
-    var i = content.blockAt(at.offset);
+    var i = _blockAt(blocks, at.offset);
     if (i == blocks.length) return null;
     // A number or a picture can stand above the linked heading.
     while (at.offset - blocks[i].start <= 100) {
@@ -183,7 +181,7 @@ class Paginator {
   }
 
   BookPosition? next(PageLayout page) {
-    if (page.end < page.content.length) {
+    if (page.end < page._content.length) {
       return BookPosition(page.chapter, page.end);
     }
     if (page.chapter + 1 >= book.chapterCount) return null;
@@ -205,7 +203,7 @@ class Paginator {
     final offset = chapter.anchors[id] ?? 0;
     // Some books mark a chapter in the empty lines above it, or even at the end
     // of the previous file.
-    final index = chapter.blockAt(offset);
+    final index = _blockAt(chapter.blocks, offset);
     if (index < chapter.blocks.length) {
       return BookPosition(
         target.chapter,

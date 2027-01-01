@@ -158,7 +158,7 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     final here = reader.position;
     final anchors = here.offset == 0
         ? const <String, int>{}
-        : reader.page!.content.anchors;
+        : reader.page!.anchors;
     final target = await _navigator.push<LinkTarget>(
       instantRoute(
         (_) => ListenableBuilder(

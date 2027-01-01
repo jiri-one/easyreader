@@ -111,6 +111,9 @@ class TestPaginator extends Paginator {
     reader.pages.add(result);
     return result;
   }
+
+  @override
+  BookPosition? next(PageLayout page) => super.next((page as TestPage).layout);
 }
 
 class TestIndex extends PageIndex {
@@ -142,7 +145,7 @@ class TestPage extends Fake implements PageLayout {
   @override
   int get end => layout.end;
   @override
-  Chapter get content => layout.content;
+  Map<String, int> get anchors => layout.anchors;
   @override
   Future<void>? get images => layout.images;
   @override
@@ -165,8 +168,8 @@ class TestPage extends Fake implements PageLayout {
   @override
   TextRange withPunctuation(TextRange range) => layout.withPunctuation(range);
   @override
-  List<(double, PageLink)> linksAt(Offset point, {double slop = 0}) =>
-      layout.linksAt(point, slop: slop);
+  LinkTarget? linkAt(Offset point, {double slop = 0}) =>
+      layout.linkAt(point, slop: slop);
   @override
   String text(TextRange range) => layout.text(range);
   @override

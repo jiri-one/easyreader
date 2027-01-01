@@ -16,7 +16,7 @@ On a BOOX Leaf2 with firmware 4.0.2, the cover of the last opened book can stay 
 
 - Tap the right half or swipe left to go forward. Tap the left half or swipe right to go back. The page and volume buttons, arrow keys and mouse wheel also turn pages. Turn the device upside down and the touches and page buttons turn with it.
 - Tap the top edge, swipe down or press `M` or `F10` for books, books in progress, contents and settings. Back or `Esc` closes the panel, returns from a link or takes you to the books.
-- Tap the mark of a note, usually a small number, to read the note over the page. Any other link opens another page. To return, tap the top edge and choose **Back**. It stays in the menu until you turn 50 more pages, even if you close the book.
+- Tap the number of a note to go to the note. In most books, a tap on the number there brings you back. After any jump, you can also tap the top edge and choose **Back**. It stays in the menu until you return or turn 50 more pages, even if you close the book.
 - Hold a word to look it up. Drag to select a passage. This needs EasyDict with its reader API (`easydict-api` on Linux). For offline text translation, download the corresponding model in EasyDict.
 - In a book, use `Space` and `Shift+Space` to turn pages, `Home` and `End` for the first and last pages, `T` for contents, `R` for books in progress, `I` for the hidden bottom line and `+` or `-` for font size. `F11` toggles full screen on Linux.
 - In a list, swipe up or left for the next page, down or right for the previous one. Use `Tab` to focus a row and `Enter` to open it.

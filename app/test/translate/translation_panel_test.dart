@@ -19,7 +19,11 @@ Future<void> show(WidgetTester tester, Translation translation) async {
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 674, maxHeight: 403.2),
-            child: TranslationPanel(translation: translation, onClose: () {}),
+            child: TranslationPanel(
+              translation: translation,
+              onClose: () {},
+              atTop: false,
+            ),
           ),
         ),
       ),

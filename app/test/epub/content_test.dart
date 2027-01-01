@@ -141,46 +141,6 @@ void main() {
     expect(chapter.anchors, {'mark': 4, 'late': 6, 'end': chapter.length});
   });
 
-  test('an anchor knows the block around it', () {
-    final chapter = openBook('''<body><p id="a">One</p>
-      <div id="b"><p class="x">Two <a id="c"/></p><p class="x">Three</p></div>
-      <div class="y"><p><a name="d" id="e">Four</a></p></div>
-      <div class="y"><p id="f">Five</p></div><div id="g"/>
-      <table><tr id="h"><td><div id="i">Six</div></td><td>Seven</td></tr></table>
-      <div id="j" hidden>Hidden</div><div id="b">Eight</div>
-      <p id="k" epub:type="footnote">Nine</p></body>''').chapter(0);
-    Part part(int start, int end, {bool own = false}) =>
-        (start: start, end: end, own: own, marker: null);
-    expect(chapter.length, 47);
-    expect(chapter.parts, {
-      'a': part(0, 47),
-      'b': part(4, 14, own: true),
-      'c': part(4, 14),
-      'd': part(14, 19),
-      'e': part(14, 19),
-      'f': part(19, 24),
-      'g': part(24, 24, own: true),
-      'h': part(24, 36, own: true),
-      'i': part(24, 36),
-      'k': part(42, 47, own: true),
-    });
-  });
-
-  test('an anchor knows the marker before its text', () {
-    final chapter = openBook('''<body><div id="a"><ol><li id="b"><div id="c">
-      <p id="d">One</p><div id="e">Two</div></div></li><li id="f"><ol start="7">
-      <li id="g">Three</li></ol></li></ol></div></body>''').chapter(0);
-    expect(chapter.parts.map((id, part) => MapEntry(id, part.marker)), {
-      'a': null,
-      'b': '1.',
-      'c': '1.',
-      'd': '1.',
-      'e': null,
-      'f': '2.',
-      'g': '7.',
-    });
-  });
-
   test('hidden note anchors lead to the note body', () {
     final chapter = openBook('''<p>Text<a href="#fn">1</a></p>
       <aside hidden epub:type="sidebar" role="note">Hidden</aside>

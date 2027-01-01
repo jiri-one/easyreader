@@ -1,9 +1,23 @@
 part of 'page.dart';
 
+int _blockAt(List<Block> blocks, int offset) {
+  var lo = 0;
+  var hi = blocks.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (blocks[mid].end <= offset) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
 class _Pass {
   _Pass(this.paginator, this.content, _Starts starts, this.offset, [this.page])
     : languages = starts.languages ??= paginator._loaded,
-      index = content.blockAt(offset) {
+      index = _blockAt(content.blocks, offset) {
     _enter();
   }
 
