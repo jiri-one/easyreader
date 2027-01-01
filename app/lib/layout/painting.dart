@@ -347,14 +347,14 @@ class PageLayout {
   PageLayout._(
     this.chapter,
     this.start,
-    this._content,
+    this.content,
     this._language,
     this._size,
   );
   final int chapter;
   final int start;
   late final int end;
-  final Chapter _content;
+  final Chapter content;
   final String? _language;
   final Size _size;
   final _items = <_Item>[];
@@ -451,16 +451,16 @@ class PageLayout {
 
   /// Adds the quotes and punctuation that the translator needs to see.
   TextRange withPunctuation(TextRange range) {
-    final blocks = _content.blocks;
+    final blocks = content.blocks;
     var TextRange(:start, :end) = range;
-    if (blocks[_content.blockAt(start)] case final TextBlock block) {
+    if (blocks[content.blockAt(start)] case final TextBlock block) {
       bool opens(String c) => _quotes.contains(c) || '([{（【'.contains(c);
       while (start > block.start &&
           opens(block.text[start - block.start - 1])) {
         start--;
       }
     }
-    if (blocks[_content.blockAt(end - 1)] case final TextBlock block) {
+    if (blocks[content.blockAt(end - 1)] case final TextBlock block) {
       bool closes(String c) => _quotes.contains(c) || _closing.contains(c);
       final text = _withoutNotes(block, 0, block.text.length);
       for (var i = end - block.start; i < text.length; i++) {
@@ -498,9 +498,9 @@ class PageLayout {
   ];
 
   String text(TextRange range) {
-    final blocks = _content.blocks;
+    final blocks = content.blocks;
     final out = StringBuffer();
-    for (var i = _content.blockAt(range.start); i < blocks.length; i++) {
+    for (var i = content.blockAt(range.start); i < blocks.length; i++) {
       final b = blocks[i];
       if (b.start >= range.end) break;
       if (b is TextBlock) {
@@ -514,8 +514,8 @@ class PageLayout {
   }
 
   String? languageAt(int offset) {
-    final blocks = _content.blocks;
-    final i = _content.blockAt(offset);
+    final blocks = content.blocks;
+    final i = content.blockAt(offset);
     if (i < blocks.length) {
       if (blocks[i] case TextBlock(:final language)) {
         return language ?? _language;

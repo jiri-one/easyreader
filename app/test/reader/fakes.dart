@@ -150,6 +150,8 @@ class TestPage extends Fake implements PageLayout {
   @override
   int get end => layout.end;
   @override
+  Chapter get content => layout.content;
+  @override
   Future<void>? get images => layout.images;
   @override
   void paint(

@@ -185,7 +185,7 @@ class Paginator {
   }
 
   BookPosition? next(PageLayout page) {
-    if (page.end < page._content.length) {
+    if (page.end < page.content.length) {
       return BookPosition(page.chapter, page.end);
     }
     if (page.chapter + 1 >= book.chapterCount) return null;
@@ -220,7 +220,7 @@ class Paginator {
   }
 
   Note? note(PageLayout page, PageLink link) => findNote(
-    page._content,
+    page.content,
     page.chapter,
     link.offset,
     (chapter) => _current == chapter ? _content! : book.chapter(chapter),

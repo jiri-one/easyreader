@@ -156,17 +156,15 @@ class _EasyReaderAppState extends State<EasyReaderApp> {
     final book = reader.book;
     if (book == null) return;
     final here = reader.position;
-    final entries = book.toc;
-    final sections = entries.where((e) => e.target.chapter == here.chapter);
-    final anchors = here.offset != 0 && sections.skip(1).isNotEmpty
-        ? book.chapter(here.chapter).anchors
-        : const <String, int>{};
+    final anchors = here.offset == 0
+        ? const <String, int>{}
+        : reader.page!.content.anchors;
     final target = await _navigator.push<LinkTarget>(
       instantRoute(
         (_) => ListenableBuilder(
           listenable: reader,
           builder: (_, _) => ContentsPage(
-            entries: entries,
+            entries: book.toc,
             position: here,
             anchors: anchors,
             pageOf: reader.pageOf,
