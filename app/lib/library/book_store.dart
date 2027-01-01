@@ -28,7 +28,10 @@ class BookRecord {
   final String? title;
   final DateTime? read;
 
-  bool get inProgress => position != BookPosition.start && progress < 1;
+  // After a jump the page on the screen is not the place of reading.
+  bool get inProgress =>
+      back.isNotEmpty && turns == 0 ||
+      position != BookPosition.start && progress < 1;
 
   Map<String, Object> toJson() => {
     'path': path,

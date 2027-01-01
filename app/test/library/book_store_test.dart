@@ -89,6 +89,28 @@ void main() {
     expect(open().byId('a')?.turns, 7);
   });
 
+  test('a jump to either end of a book does not finish it', () {
+    bool inProgress(
+      BookPosition position,
+      double progress, {
+      List<BookPosition> back = const [],
+      int turns = 0,
+    }) => BookRecord(
+      id: 'a',
+      path: 'a.epub',
+      position: position,
+      progress: progress,
+      back: back,
+      turns: turns,
+    ).inProgress;
+    const end = BookPosition(3, 40), back = [BookPosition(1, 2)];
+    expect(inProgress(BookPosition.start, 0), isFalse);
+    expect(inProgress(BookPosition.start, 0, back: back), isTrue);
+    expect(inProgress(end, 1), isFalse);
+    expect(inProgress(end, 1, back: back), isTrue);
+    expect(inProgress(end, 1, back: back, turns: 1), isFalse);
+  });
+
   test('one bad record harms neither the others nor the next save', () {
     File(path).writeAsStringSync('''{
       "good": {"path": "good.epub", "chapter": 1, "offset": 2, "progress": 0.5,
