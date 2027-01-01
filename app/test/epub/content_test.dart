@@ -142,16 +142,15 @@ void main() {
   });
 
   test('an anchor knows the block around it', () {
-    final chapter = openBook(
-      '''<body><p id="a">One</p>
+    final chapter = openBook('''<body><p id="a">One</p>
       <div id="b"><p class="x">Two <a id="c"/></p><p class="x">Three</p></div>
       <div class="y"><p><a name="d" id="e">Four</a></p></div>
       <div class="y"><p id="f">Five</p></div><div id="g"/>
       <table><tr id="h"><td><div id="i">Six</div></td><td>Seven</td></tr></table>
-      <div id="j" hidden>Hidden</div><div id="b">Eight</div></body>''',
-    ).chapter(0);
-    const body = (start: 0, end: 42, own: false);
-    expect(chapter.length, 42);
+      <div id="j" hidden>Hidden</div><div id="b">Eight</div>
+      <p id="k" epub:type="footnote">Nine</p></body>''').chapter(0);
+    const body = (start: 0, end: 47, own: false);
+    expect(chapter.length, 47);
     expect(chapter.parts, {
       'a': body,
       'b': (start: 4, end: 14, own: true),
@@ -162,6 +161,7 @@ void main() {
       'g': (start: 24, end: 24, own: true),
       'h': (start: 24, end: 36, own: true),
       'i': (start: 24, end: 36, own: false),
+      'k': (start: 42, end: 47, own: true),
     });
   });
 

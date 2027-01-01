@@ -87,7 +87,7 @@ void main() {
       '2',
       '<p>in the kampong<a href="n.xhtml#filepos20"><sup>2</sup></a></p>',
       '<p id="filepos10">1. Other.</p><p id="filepos20">2. A village with'
-          ' a market.</p><p id="page9">Ed.</p><p id="filepos30">3. Other.</p>'
+          ' a market.</p><p>Ed.</p><p id="filepos30">3. Other.</p>'
           '<p id="filepos40">4. Other.</p>',
     ),
     (
@@ -115,6 +115,13 @@ void main() {
           'Ed.<br/>3 <a id="n3"/>Other.</p>',
     ),
     (
+      'a table',
+      '2',
+      '<p>in the kampong<a href="n.xhtml#n2"><sup>2</sup></a></p>',
+      '<table><tr><td id="n1">1</td><td>Other.</td></tr><tr><td id="n2">2</td>'
+          '<td>A village with a market.<br/>Ed.</td></tr></table>',
+    ),
+    (
       'a file for each note',
       ' 2',
       '<p>in the kampong<a href="n.xhtml"> <sup>2</sup></a></p>',
@@ -130,22 +137,33 @@ void main() {
     });
   }
 
-  test('notes between the paragraphs of a book end where the book goes on', () {
+  test('a note between the paragraphs of a book ends with its margin', () {
+    const inner = 'style="margin-left:2em"';
     final book = open('''<p>One<a href="#n1" id="b1">[1]</a>.</p>
-      <p id="n1"><a href="#b1">[1]</a> First.</p><p>The story goes on.</p>
-      <p>Two<a href="#n2" id="b2">[*]</a>.</p>
-      <p id="n2"><a href="#b2">[*]</a></p><p>Second.</p><p>And on.</p>
-      <p>Three<a href="#n3" id="b3">[3]</a>.</p>
-      <p id="n3"><a href="#b3">↩</a></p><p>Third.</p><p>And on.</p>''');
+      <p id="n1" $inner><a href="#b1">[1]</a> First.</p>
+      <p>The story goes on.</p><p>Two<a href="#n2" id="b2">[*]</a>.</p>
+      <p id="n2"><a href="#b2">↩</a></p><p $inner>Second.</p>
+      <p $inner>More.</p><p>Three<a href="#n3" id="b3">[3]</a>.</p>
+      <p id="n3"><a href="#b3">[3]</a> Is this all?</p>
+      <p>Four<a href="#n4" id="b4">[4]</a>.</p>
+      <p id="n4" $inner><a href="#b4">[4]</a> Is this all?</p>
+      <p style="margin-left:1em">A verse.</p>
+      <p>Five<a href="#n5" id="b5">[5]</a>.</p>
+      <p id="n5" $inner><a href="#b5">[5]</a> Fifth.</p><p>The end.</p>''');
     expect(read(tap(book)), 'First.');
-    expect(read(tap(book, mark: '[*]')), 'Second.');
-    expect(read(tap(book, mark: '[3]')), 'Third.');
+    expect(read(tap(book, mark: '[*]')), 'Second.\nMore.');
+    expect(tap(book, mark: '[3]'), isNull);
+    expect(tap(book, mark: '[4]'), isNull);
+    expect(read(tap(book, mark: '[5]')), 'Fifth.');
   });
 
-  test('a note above its mark ends with the list', () {
-    final book = open('''<div><p id="n1">1 One.</p><p>More.</p></div>
-      <p>Word<sup><a href="#n1">1</a></sup></p>''');
-    expect(read(tap(book)), 'One.\nMore.');
+  test('notes behind the text of the same chapter need no margin', () {
+    const word = '<p>Word<sup><a href="#n1">1</a></sup></p>';
+    const note = '<p id="n1">1 One.</p><p>More.</p>';
+    String? first(String body) => read(tap(open('$word$body')));
+    expect(first('$note<p id="n2">2 Two.</p>'), 'One.\nMore.');
+    expect(first('<div>$note</div><p>About</p>'), 'One.\nMore.');
+    expect(first('<p id="n1">1 One.</p>'), 'One.');
   });
 
   test('the last note of a list ends with the list, a heading or a break', () {
@@ -206,7 +224,8 @@ void main() {
       '<p>Text<sup><a href="n.xhtml#n">↩</a></sup></p>',
       '<p id="n">Text</p>',
     ),
-    ('the middle of a line', raised, '<p>Some <a id="n"/>text</p>'),
+    ('the middle of a line', raised, '<p>1 Some <a id="n"/>text</p>'),
+    ('the end of a line', raised, '<p>Some<a id="n"/><br/>1 Text</p>'),
     ('a chapter', raised, '<h2 id="n">Chapter</h2><p>Text</p>'),
     ('a lost place', raised, '<p>Text</p>'),
     ('a hidden note', raised, '<div id="n" hidden>1 Text</div><p>Other</p>'),
@@ -216,9 +235,42 @@ void main() {
       '<div id="n">1 Map:<p><img src="pic.gif"/></p></div>',
     ),
     ('a small picture', raised, '<p id="n">1 Map: <img src="pic.gif"/></p>'),
-    ('a long text', raised, '<p id="n">${'word ' * 2500}</p>'),
+    ('a long text', raised, '<p id="n">1 ${'word ' * 2500}</p>'),
     ('nothing but a number', raised, '<p id="n">1</p>'),
     ('its own line', '<p id="n">Text<sup><a href="#n">1</a></sup></p>', ''),
+    (
+      'a place above',
+      '<p id="n">1 Text</p><p>Word<sup><a href="#n">1</a></sup></p>',
+      '',
+    ),
+    ('a text without the number', raised, '<div id="n">Text</div>'),
+    (
+      'a page with a link to the words before the number',
+      '<p id="b">Alice, <a href="n.xhtml#n">42</a></p>',
+      '<p id="n">${back}Alice</a> went home.</p>',
+    ),
+    (
+      'an empty note',
+      '<p>Word<a href="#n" epub:type="noteref">1</a></p>'
+          '<aside id="n" epub:type="footnote"></aside><p>The story</p>',
+      '',
+    ),
+    (
+      'a file with more notes',
+      '<p>Word<a href="n.xhtml" epub:type="noteref">1</a></p>',
+      '<div id="n1">1 One</div><div id="n2">2 Two</div>',
+    ),
+    (
+      'a text in which a page begins',
+      raised,
+      '<p>Notes</p><p id="n">1 One</p><p id="page9">More</p>'
+          '<h2 id="about">About</h2>',
+    ),
+    (
+      'a text divided by a line',
+      raised,
+      '<div><p id="n">1 One</p><hr/><p>More</p></div>',
+    ),
   ]) {
     test('a link to $place is not a note', () {
       expect(tap(open(body, notes)), isNull);
@@ -267,27 +319,57 @@ void main() {
     expect(note('2', '(2) Text'), 'Text');
     expect(note('2', '\u2060 2\u200b Text'), 'Text');
     expect(note('2', '$back 2</a>. 2 apples'), '2 apples');
-    expect(note('2', '20 apples'), '20 apples');
+    expect(note('2', '20 apples $back↩</a>'), '20 apples');
     expect(note('a', 'a) Text'), 'Text');
-    expect(note('a', 'a horse'), 'a horse');
+    expect(note('a', 'a horse $back↩</a>'), 'a horse');
     expect(note('*', '[* Text ($back↩</a>)]'), '[* Text ]');
+  });
+
+  test('a list can give a note its number', () {
+    String? note(String list) => read(tap(open(raised, list)));
+    expect(note('<ol><li id="n">Text</li></ol>'), 'Text');
+    expect(note('<ul><li id="n">1 Text</li></ul>'), 'Text');
+    expect(note('<ul><li id="n">Text</li></ul>'), isNull);
+  });
+
+  test('a link back may lead to the beginning of the line of its mark', () {
+    final book = open(
+      '<p id="b">Word <a href="n.xhtml#n">1</a></p>',
+      '<p id="n">${back}1</a> Text</p>',
+    );
+    expect(read(tap(book)), 'Text');
+  });
+
+  test('numbers of a list and words with links stay in the text', () {
+    final book = open('''<p id="a">The river<a href="#n" id="b">[1]</a></p>
+      <ol><li id="n"><p>1 in <a href="#a">the river</a>:</p><ol start="4">
+      <li>A pike.</li><li>An eel. <a href="#b">1</a></li></ol></li></ol>''');
+    expect(read(tap(book)), '1 in the river:\n4. A pike.\n5. An eel.');
+  });
+
+  test('a paragraph marked as a note holds the whole note', () {
+    final book = open('''<p>Word<a href="#na" epub:type="noteref">a</a></p>
+      <p id="na" epub:type="endnote">One.</p>
+      <p id="nb" epub:type="endnote">Two.</p>''');
+    expect(read(tap(book)), 'One.');
   });
 
   test('only a link marked as a note may lead to a heading', () {
     final book = open(
       '<p>Word<a href="n.xhtml#n" epub:type="noteref">1</a>,'
-          '<sup><a href="n.xhtml#n">2</a></sup></p>',
-      '<div id="n"><h4>Note one</h4><p>Text</p></div>',
+          '<sup><a href="n.xhtml#n" id="b">2</a></sup></p>',
+      '<div id="n"><h4>Note one</h4><p>Text ${back}2</a></p></div>',
     );
-    expect(read(tap(book)), 'Note one\nText');
+    expect(read(tap(book)), 'Note one\nText 2');
     expect(tap(book, mark: '2'), isNull);
   });
 
   test('a note keeps its styles and a title without brackets', () {
-    final book = open('''<p>A<a href="#n"><sup>[454a]</sup></a>
+    final book = open('''<p>A<a href="#n" id="b"><sup>[454a]</sup></a>
       B<a href="#n" epub:type="noteref"><img src="pic.gif"/></a>
       C<a href="#n" epub:type="noteref">see the note</a></p>
-      <aside id="n"><p>By <i>Sir <b>W. Scott</b></i>.</p></aside>''');
+      <aside id="n"><p>By <i>Sir <b>W. Scott</b></i>.
+      <a href="#b">↩</a></p></aside>''');
     final note = tap(book)!;
     expect(note.mark, '454a');
     expect(note.text.map((part) => part.$1), ['By ', 'Sir ', 'W. Scott', '.']);

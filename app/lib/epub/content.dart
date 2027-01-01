@@ -43,7 +43,7 @@ class _Frame extends Element {
   late final Format format;
   _Frame? lastChild;
 
-  // Only for a block that can hold more paragraphs.
+  // Only for a block that can hold more paragraphs or is marked as a note.
   int? start;
   List<(String, bool)>? anchors;
 }
@@ -231,7 +231,10 @@ class ChapterReader {
       }
     }
     _frames.add(frame);
-    final holds = format.isBlock && _cells < 0 && !_paragraphs.contains(tag);
+    final holds =
+        format.isBlock &&
+        _cells < 0 &&
+        (!_paragraphs.contains(tag) || hasType(attrs, _noteTypes));
     frame.start = holds ? _offset : null;
     if (tag == 'td' || tag == 'th') {
       if (_cells > 0) _paragraph.separator(' | ', const InlineStyle());
