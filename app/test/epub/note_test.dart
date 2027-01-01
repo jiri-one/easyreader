@@ -142,6 +142,7 @@ void main() {
       last('$list<p style="page-break-before:always">About</p>'),
       'Two.\nMore.',
     );
+    expect(last('<p id="n2">2 Two.</p><p id="n3">&#160;</p>'), 'Two.');
   });
 
   const raised = '<p>Word<a href="n.xhtml#n" id="b"><sup>1</sup></a></p>';

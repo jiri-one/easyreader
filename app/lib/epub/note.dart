@@ -148,7 +148,8 @@ int? _lineStart(Block block, int offset) {
   }
   if (part.own) return (start, part.end);
 
-  var end = part.end;
+  // An anchor can stand in the empty lines behind the last block.
+  var end = min(part.end, notes.length);
   String? next;
   final shape = _shape(id!);
   for (final MapEntry(key: anchor, value: to) in notes.anchors.entries) {
