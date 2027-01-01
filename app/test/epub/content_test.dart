@@ -149,19 +149,35 @@ void main() {
       <table><tr id="h"><td><div id="i">Six</div></td><td>Seven</td></tr></table>
       <div id="j" hidden>Hidden</div><div id="b">Eight</div>
       <p id="k" epub:type="footnote">Nine</p></body>''').chapter(0);
-    const body = (start: 0, end: 47, own: false);
+    Part part(int start, int end, {bool own = false}) =>
+        (start: start, end: end, own: own, marker: null);
     expect(chapter.length, 47);
     expect(chapter.parts, {
-      'a': body,
-      'b': (start: 4, end: 14, own: true),
-      'c': (start: 4, end: 14, own: false),
-      'd': (start: 14, end: 19, own: false),
-      'e': (start: 14, end: 19, own: false),
-      'f': (start: 19, end: 24, own: false),
-      'g': (start: 24, end: 24, own: true),
-      'h': (start: 24, end: 36, own: true),
-      'i': (start: 24, end: 36, own: false),
-      'k': (start: 42, end: 47, own: true),
+      'a': part(0, 47),
+      'b': part(4, 14, own: true),
+      'c': part(4, 14),
+      'd': part(14, 19),
+      'e': part(14, 19),
+      'f': part(19, 24),
+      'g': part(24, 24, own: true),
+      'h': part(24, 36, own: true),
+      'i': part(24, 36),
+      'k': part(42, 47, own: true),
+    });
+  });
+
+  test('an anchor knows the marker before its text', () {
+    final chapter = openBook('''<body><div id="a"><ol><li id="b"><div id="c">
+      <p id="d">One</p><div id="e">Two</div></div></li><li id="f"><ol start="7">
+      <li id="g">Three</li></ol></li></ol></div></body>''').chapter(0);
+    expect(chapter.parts.map((id, part) => MapEntry(id, part.marker)), {
+      'a': null,
+      'b': '1.',
+      'c': '1.',
+      'd': '1.',
+      'e': null,
+      'f': '2.',
+      'g': '7.',
     });
   });
 

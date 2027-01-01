@@ -45,6 +45,7 @@ class _Frame extends Element {
 
   // Only for a block that can hold more paragraphs or is marked as a note.
   int? start;
+  String? marker;
   List<(String, bool)>? anchors;
 }
 
@@ -263,6 +264,7 @@ class ChapterReader {
       case 'rt':
         _text(' [');
     }
+    frame.marker = _marker;
   }
 
   InlineImage? _image(Attributes attrs, Map<String, String> css) {
@@ -306,7 +308,12 @@ class ChapterReader {
     if (tag == 'li') _marker = null;
     final frame = _frames.removeLast();
     for (final (anchor, own) in frame.anchors ?? const <(String, bool)>[]) {
-      _parts[anchor] = (start: frame.start!, end: _offset, own: own);
+      _parts[anchor] = (
+        start: frame.start!,
+        end: _offset,
+        own: own,
+        marker: frame.marker,
+      );
     }
     frame.anchors = null;
   }

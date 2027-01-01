@@ -324,22 +324,58 @@ void main() {
     expect(note('2', '\u2060 2\u200b Text'), 'Text');
     expect(note('2', '$back 2</a>. 2 apples'), '2 apples');
     expect(note('2', '2. |x|'), '|x|');
-    expect(note('2', '20 apples $back↩</a>'), '20 apples');
+    expect(note('2', '20 apples'), isNull);
     expect(note('2', '<sup>2</sup>Text'), 'Text');
     expect(note('2', '<sup>20</sup>Text'), isNull);
     expect(note('2', '2nd edition'), isNull);
     expect(note('*', '*Text'), 'Text');
     expect(note('*', '**Text'), isNull);
     expect(note('a', 'a) Text'), 'Text');
-    expect(note('a', 'a horse $back↩</a>'), 'a horse');
+    expect(note('a', 'a horse'), isNull);
     expect(note('*', '[* Text ($back↩</a>)]'), '[* Text ]');
+  });
+
+  test('a number that can belong to the text of a note stays', () {
+    String? note(String text, [String mark = '2']) => read(
+      tap(
+        open(
+          '<p>Word<a href="#n" id="b" epub:type="noteref">$mark</a></p>'
+          '<aside id="n" epub:type="footnote">$text</aside>',
+        ),
+      ),
+    );
+    expect(note('<p>2 John 1:3.</p>'), '2 John 1:3.');
+    expect(note('<p><sup>2</sup>H is stable.</p>'), '2H is stable.');
+    expect(note('<p>2. May 1920 <a href="#b">↩</a></p>'), '2. May 1920');
+    expect(note('<p>[2]. <a href="#b">↩</a>: 2 cups</p>'), '2 cups');
+    expect(note('<p>[2 <a href="#b">↩</a>] 2 cups</p>'), '2 cups');
+    expect(
+      note('<table><tr><td>2</td><td><a href="#b">↩</a></td><td>2 cups</td>'),
+      '2 cups',
+    );
+    expect(note('<ol start="2"><li>To meet.</li></ol>'), '2. To meet.');
+    expect(
+      note('<p>Petrograd <a href="#b">↩</a> is a city.</p>', 'Petrograd'),
+      'Petrograd  is a city.',
+    );
   });
 
   test('a list can give a note its number', () {
     String? note(String list) => read(tap(open(raised, list)));
     expect(note('<ol><li id="n">Text</li></ol>'), 'Text');
+    expect(note('<ol><li><p id="n">Text $back↩</a></p></li></ol>'), 'Text');
+    expect(note('<ol><li><div id="n">Text</div></li></ol>'), 'Text');
+    expect(note('<ol><li id="n">1 cup</li></ol>'), '1 cup');
     expect(note('<ul><li id="n">1 Text</li></ul>'), 'Text');
     expect(note('<ul><li id="n">Text</li></ul>'), isNull);
+    expect(
+      note('<ul><li id="n">1 Text<ul><li>More</li></ul></li></ul>'),
+      'Text\n• More',
+    );
+    expect(
+      note('<ol><li id="n"><ol start="7"><li>May 1920</li></ol></li></ol>'),
+      '7. May 1920',
+    );
   });
 
   test('a link back may lead to the beginning of the line of its mark', () {

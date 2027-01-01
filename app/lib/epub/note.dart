@@ -18,6 +18,8 @@ final _number = RegExp(
   caseSensitive: false,
 );
 const _link = r'(?:\[\s*\ufffc+\s*\]|\(\s*\ufffc+\s*\)|\ufffc+)';
+// A table has a line between its cells.
+const _cell = r'(?:\s*\|\s)?';
 
 class Note {
   const Note(this.mark, this.start, this.end, this.text);
@@ -107,18 +109,16 @@ Note? findNote(
 
   final text = _Text();
   if (!text.read(notes, part, leadsBack)) return null;
-  final linked = text.text.contains('\ufffc');
-  final marker = notes.blocks[notes.blockAt(part.start)].style.marker;
-  final listed = marker != null && _label(marker) == mark.label;
-  final led = text.dropNumber(listed ? '' : mark.label);
+  final title = mark.label.length > 8 ? '' : mark.label;
+  final marker = part.marker;
   // Without a link back or the number it can be any part of the book.
-  if (!linked && !(mark.sure && (listed || led || mark.noted && part.own))) {
-    return null;
-  }
+  final proven =
+      text.dropLinks(title) ||
+      mark.noted && part.own ||
+      mark.sure &&
+          (marker != null && _label(marker) == title || text.dropNumber(title));
   final parts = text.parts;
-  return parts.isEmpty
-      ? null
-      : Note(mark.label.length > 8 ? '' : mark.label, from, to, parts);
+  return !proven || parts.isEmpty ? null : Note(title, from, to, parts);
 }
 
 int? _lineStart(Block block, int offset) {
@@ -132,7 +132,7 @@ int? _lineStart(Block block, int offset) {
 /// The note of a mark, or null when its beginning or end is not clear.
 Part? _find(Chapter notes, _Link mark, TextBlock? text) {
   final id = mark.target!.anchor;
-  final whole = (start: 0, end: notes.length, own: false);
+  final whole = (start: 0, end: notes.length, own: false, marker: null);
   var part = id == null ? whole : notes.parts[id];
   if (part == null) return null;
 
@@ -196,7 +196,9 @@ Part? _find(Chapter notes, _Link mark, TextBlock? text) {
     end = book?.start ?? end;
   }
   // An anchor of another kind can begin a page or the next note.
-  return other < end ? null : (start: start, end: end, own: false);
+  return other < end
+      ? null
+      : (start: start, end: end, own: false, marker: part.marker);
 }
 
 class _Text {
@@ -215,14 +217,15 @@ class _Text {
     Part part,
     bool Function(LinkTarget?, String) leadsBack,
   ) {
-    final Part(:start, :end) = part;
+    final Part(:start, :end, marker: number) = part;
     if (end - start > _longest) return false;
     for (final block in notes.blocksIn(start, end)) {
       if (block is ImageBlock && !leadsBack(block.link, '')) return false;
       if (block is! TextBlock) continue;
-      if (text.isNotEmpty) {
-        final marker = block.style.marker;
-        _add(marker == null ? '\n' : '\n$marker ', const InlineStyle());
+      final first = text.isEmpty, marker = block.style.marker;
+      if (!first) _add('\n', const InlineStyle());
+      if (marker != null && !(first && marker == number)) {
+        _add('$marker ', const InlineStyle());
       }
       var from = max(0, start - block.start);
       for (final TextRun(end: to, :style) in block.runs) {
@@ -241,6 +244,7 @@ class _Text {
         }
       }
     }
+    _cut('[\u200b\u2060]');
     return true;
   }
 
@@ -253,33 +257,32 @@ class _Text {
     return matches.isNotEmpty;
   }
 
-  /// Drops the number, which is in the title already, or the link back that
-  /// stands for it.
-  bool dropNumber(String label) {
-    _cut('[\u200b\u2060]');
-    var number = '$_link[.:)]?';
-    if (label.isNotEmpty) {
-      final raised = _styles
-          .takeWhile((style) => style.shift == TextShift.superscript)
-          .length;
-      // Without its style or a space, a number can belong to the text, and
-      // a letter can even be a word.
-      final after = _label(text.substring(0, raised)) == label
-          ? '[.:)]*'
-          : _letter.hasMatch(label)
-          ? r'(?:[.:)]+\s|\s*\n)'
-          : _digits.hasMatch(label)
-          ? r'[.:)]*(?:\s|$)'
-          : '(?![*†‡§¶‖#])[.:)]*';
-      final n = RegExp.escape(label);
-      number += '|\\[$n\\]|\\($n\\)|$n$after';
-    }
-    // A table has a line between its cells.
-    return _cut('^\\s*(?:$number)(?:\\s*\\|\\s)?');
+  bool dropLinks(String number) {
+    final n = RegExp.escape(number);
+    // A number beside the link back belongs to it.
+    return _cut('^\\s*(?:[\\[(]?$n[\\]).:|\\s]*)?$_link[\\]).:]?$_cell|$_link');
+  }
+
+  /// Only for a proof: any other number can belong to the text.
+  bool dropNumber(String number) {
+    if (number.isEmpty) return false;
+    final raised = _styles
+        .takeWhile((style) => style.shift == TextShift.superscript)
+        .length;
+    // Without its style or a space, a number can belong to the text, and a
+    // letter can even be a word.
+    final after = _label(text.substring(0, raised)) == number
+        ? '[.:)]*'
+        : _letter.hasMatch(number)
+        ? r'(?:[.:)]+\s|\s*\n)'
+        : _digits.hasMatch(number)
+        ? r'[.:)]*(?:\s|$)'
+        : '(?![*†‡§¶‖#])[.:)]*';
+    final n = RegExp.escape(number);
+    return _cut('^\\s*(?:\\[$n\\]|\\($n\\)|$n$after)$_cell');
   }
 
   List<(String, InlineStyle)> get parts {
-    _cut(_link);
     _cut(r'^\s+|\s+$');
     final parts = <(String, InlineStyle)>[];
     var from = 0;

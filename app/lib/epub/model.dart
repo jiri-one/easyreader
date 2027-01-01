@@ -68,8 +68,9 @@ abstract interface class Book {
   void close();
 }
 
-/// The block that bears an anchor, or the one around its paragraph.
-typedef Part = ({int start, int end, bool own});
+/// The block that bears an anchor, or the one around its paragraph, and the
+/// marker of a list before its text.
+typedef Part = ({int start, int end, bool own, String? marker});
 
 class Chapter {
   const Chapter({

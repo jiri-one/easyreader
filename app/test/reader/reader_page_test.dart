@@ -551,7 +551,7 @@ void main() {
       ..[1] = Chapter(
         blocks: notes,
         anchors: const {'n': 0},
-        parts: {'n': (start: 0, end: notes.last.end, own: true)},
+        parts: {'n': (start: 0, end: notes.last.end, own: true, marker: null)},
       );
     return s;
   }
