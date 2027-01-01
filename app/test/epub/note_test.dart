@@ -148,22 +148,26 @@ void main() {
       <p>Four<a href="#n4" id="b4">[4]</a>.</p>
       <p id="n4" $inner><a href="#b4">[4]</a> Is this all?</p>
       <p style="margin-left:1em">A verse.</p>
-      <p>Five<a href="#n5" id="b5">[5]</a>.</p>
-      <p id="n5" $inner><a href="#b5">[5]</a> Fifth.</p><p>The end.</p>''');
+      <p>Five<sup><a href="#n5">5</a></sup>.</p>
+      <p id="n5" $inner>5. Is this all?</p><p>The story goes on.</p>
+      <p>Six<a href="#n6" id="b6">[6]</a>.</p>
+      <p id="n6" $inner><a href="#b6">[6]</a> Sixth.</p><p>The end.</p>''');
     expect(read(tap(book)), 'First.');
     expect(read(tap(book, mark: '[*]')), 'Second.\nMore.');
     expect(tap(book, mark: '[3]'), isNull);
     expect(tap(book, mark: '[4]'), isNull);
-    expect(read(tap(book, mark: '[5]')), 'Fifth.');
+    expect(tap(book, mark: '5'), isNull);
+    expect(read(tap(book, mark: '[6]')), 'Sixth.');
   });
 
-  test('notes behind the text of the same chapter need no margin', () {
+  test('one paragraph behind the text of the chapter needs no margin', () {
     const word = '<p>Word<sup><a href="#n1">1</a></sup></p>';
-    const note = '<p id="n1">1 One.</p><p>More.</p>';
-    String? first(String body) => read(tap(open('$word$body')));
-    expect(first('$note<p id="n2">2 Two.</p>'), 'One.\nMore.');
-    expect(first('<div>$note</div><p>About</p>'), 'One.\nMore.');
-    expect(first('<p id="n1">1 One.</p>'), 'One.');
+    const one = '<p id="n1">1 One.</p>', two = '<p id="n2">2 Two.</p>';
+    String? first(String notes) => read(tap(open('$word$notes')));
+    expect(first(one), 'One.');
+    expect(first('$one$two'), 'One.');
+    expect(first('$one<p>More?</p>$two'), isNull);
+    expect(first('<div>$one<p>More.</p></div><p>About</p>'), 'One.\nMore.');
   });
 
   test('the last note of a list ends with the list, a heading or a break', () {
@@ -319,7 +323,13 @@ void main() {
     expect(note('2', '(2) Text'), 'Text');
     expect(note('2', '\u2060 2\u200b Text'), 'Text');
     expect(note('2', '$back 2</a>. 2 apples'), '2 apples');
+    expect(note('2', '2. |x|'), '|x|');
     expect(note('2', '20 apples $back↩</a>'), '20 apples');
+    expect(note('2', '<sup>2</sup>Text'), 'Text');
+    expect(note('2', '<sup>20</sup>Text'), isNull);
+    expect(note('2', '2nd edition'), isNull);
+    expect(note('*', '*Text'), 'Text');
+    expect(note('*', '**Text'), isNull);
     expect(note('a', 'a) Text'), 'Text');
     expect(note('a', 'a horse $back↩</a>'), 'a horse');
     expect(note('*', '[* Text ($back↩</a>)]'), '[* Text ]');
@@ -341,10 +351,15 @@ void main() {
   });
 
   test('numbers of a list and words with links stay in the text', () {
-    final book = open('''<p id="a">The river<a href="#n" id="b">[1]</a></p>
-      <ol><li id="n"><p>1 in <a href="#a">the river</a>:</p><ol start="4">
-      <li>A pike.</li><li>An eel. <a href="#b">1</a></li></ol></li></ol>''');
-    expect(read(tap(book)), '1 in the river:\n4. A pike.\n5. An eel.');
+    final book = open('''<p id="a">Rivers<a href="#n" id="b">[1]</a><span
+      id="c">, lakes</span></p><ol><li id="n">
+      <p>1 in <a href="#a">river <b>1</b></a> and <a href="#c">one lake</a>:</p>
+      <ol start="4"><li>A pike.</li><li>An eel. <a href="#b">1</a></li></ol>
+      </li></ol>''');
+    expect(
+      read(tap(book)),
+      '1 in river 1 and one lake:\n4. A pike.\n5. An eel.',
+    );
   });
 
   test('a paragraph marked as a note holds the whole note', () {

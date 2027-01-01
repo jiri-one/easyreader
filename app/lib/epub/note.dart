@@ -35,13 +35,14 @@ String _label(String text) =>
     text.replaceAll(_wrapping, '').replaceFirst(_stops, '');
 String _shape(String? anchor) => anchor?.replaceAll(_digits, '#') ?? '';
 
-class _Mark {
-  _Mark(this.block, int offset) {
+/// A link with all its words, whatever their styles are.
+class _Link {
+  _Link(this.block, int offset) {
     for (final TextRun(end: to, :style) in block.runs) {
-      if (style.link != link) {
+      if (style.link != target) {
         if (offset < end) break;
         start = end;
-        link = style.link;
+        target = style.link;
         raised = true;
       }
       raised &=
@@ -56,7 +57,7 @@ class _Mark {
   final TextBlock block;
   int start = 0;
   int end = 0;
-  LinkTarget? link;
+  LinkTarget? target;
   bool raised = true;
   bool noted = false;
   late final String label;
@@ -82,27 +83,26 @@ Note? findNote(
 ) {
   final block = content.blocks[content.blockAt(offset)];
   if (block is! TextBlock) return null;
-  final mark = _Mark(block, offset - block.start);
-  final link = mark.link;
+  final mark = _Link(block, offset - block.start);
+  final target = mark.target;
   // Notes follow their marks, so a link backwards returns from a note.
-  if (link == null || link.chapter < chapter || !mark.possible) return null;
+  if (target == null || target.chapter < chapter || !mark.possible) return null;
   bool isHere(int at) => at >= block.start && at < block.end;
   // Only a link back proves a number. Without a place for it, another chapter
   // would be read in vain.
   if (!mark.sure && !content.anchors.values.any(isHere)) return null;
 
-  final here = link.chapter == chapter;
-  final notes = here ? content : open(link.chapter);
+  final here = target.chapter == chapter;
+  final notes = here ? content : open(target.chapter);
   final part = _find(notes, mark, here ? block : null);
   if (part == null) return null;
 
   final from = block.start + mark.start, to = block.start + mark.end;
-  bool leadsBack(LinkTarget? link, String words) {
+  bool leadsBack(LinkTarget? link, String label) {
     final at = link?.chapter == chapter ? content.anchors[link?.anchor] : null;
     if (at == null || !isHere(at)) return false;
     // Words that lead to the line of the mark belong to the note.
-    final label = _label(words);
-    return at >= from && at <= to || label.isEmpty || label == mark.label;
+    return at >= from && at < to || label.isEmpty || label == mark.label;
   }
 
   final text = _Text();
@@ -125,13 +125,13 @@ int? _lineStart(Block block, int offset) {
   final i = offset - block.start;
   if (block is! TextBlock || i <= 0) return block.start;
   final line = block.text.lastIndexOf('\n', i - 1) + 1;
-  final letter = block.text.indexOf(_letter, line);
-  return letter >= 0 && letter < i ? null : block.start + line;
+  final before = block.text.substring(line, i);
+  return before.contains(_letter) ? null : block.start + line;
 }
 
 /// The note of a mark, or null when its beginning or end is not clear.
-Part? _find(Chapter notes, _Mark mark, TextBlock? text) {
-  final LinkTarget(:chapter, anchor: id) = mark.link!;
+Part? _find(Chapter notes, _Link mark, TextBlock? text) {
+  final id = mark.target!.anchor;
   final whole = (start: 0, end: notes.length, own: false);
   var part = id == null ? whole : notes.parts[id];
   if (part == null) return null;
@@ -149,19 +149,17 @@ Part? _find(Chapter notes, _Mark mark, TextBlock? text) {
   if (first.style.keepWithNext && !bare && !mark.noted) return null;
 
   if (part.end <= first.start) part = whole;
-  if (part.own) return (start: start, end: part.end, own: true);
+  if (part.own) return part;
 
   // An anchor can stand in the empty lines behind the last block.
   var end = min(part.end, notes.length);
   var other = end;
-  String? next;
   for (final MapEntry(key: anchor, value: to) in notes.anchors.entries) {
-    if (to >= end) continue;
+    if (to <= start || to >= end) continue;
     final line = _lineStart(notes.blocks[notes.blockAt(to)], to);
     if (line == null || line <= start) continue;
     if (_shape(anchor) == _shape(id)) {
       end = line;
-      next = anchor;
     } else {
       other = min(other, line);
     }
@@ -182,21 +180,17 @@ Part? _find(Chapter notes, _Mark mark, TextBlock? text) {
     end = stop.start;
   }
 
-  // Notes can also stand between the paragraphs of the book, where only
-  // a margin of its own tells how long a note is.
-  final target = LinkTarget(chapter, next);
-  if (text != null &&
-      part.start <= text.start &&
-      (next == null ||
-          rest.whereType<TextBlock>().any(
-            (block) => block.runs.any((run) => run.style.link == target),
-          ))) {
+  // Among the paragraphs of the book only a margin of its own tells where
+  // a note ends, and only a link back proves such a guess.
+  if (text != null && part.start <= text.start) {
     final body = bare && rest.isNotEmpty ? rest.first : first;
     final margin = body.style.left;
     final behind = notes.blocksIn(body.end, end);
     final book = behind.where((b) => b.style.left != margin).firstOrNull;
     if (behind.isNotEmpty && margin == text.style.left ||
-        book != null && book.style.left != text.style.left) {
+        book != null &&
+            (book.style.left != text.style.left ||
+                first.runs.every((run) => run.style.link == null))) {
       return null;
     }
     end = book?.start ?? end;
@@ -235,8 +229,10 @@ class _Text {
         final until = min(to, end - block.start);
         if (from >= until) continue;
         final words = block.text.substring(from, until);
+        final link = style.link;
+        final back = link != null && leadsBack(link, _Link(block, from).label);
         from = until;
-        if (leadsBack(style.link, words)) {
+        if (back) {
           _add('\ufffc' * words.length, style);
         } else if (words.contains('\ufffc')) {
           return false;
@@ -260,23 +256,31 @@ class _Text {
   /// Drops the number, which is in the title already, or the link back that
   /// stands for it.
   bool dropNumber(String label) {
+    _cut('[\u200b\u2060]');
     var number = '$_link[.:)]?';
     if (label.isNotEmpty) {
-      // A letter on its own can be a word of the note.
-      final after = _letter.hasMatch(label)
+      final raised = _styles
+          .takeWhile((style) => style.shift == TextShift.superscript)
+          .length;
+      // Without its style or a space, a number can belong to the text, and
+      // a letter can even be a word.
+      final after = _label(text.substring(0, raised)) == label
+          ? '[.:)]*'
+          : _letter.hasMatch(label)
           ? r'(?:[.:)]+\s|\s*\n)'
-          : r'[.:)]*(?:\s|$)';
+          : _digits.hasMatch(label)
+          ? r'[.:)]*(?:\s|$)'
+          : '(?![*†‡§¶‖#])[.:)]*';
       final n = RegExp.escape(label);
       number += '|\\[$n\\]|\\($n\\)|$n$after';
     }
-    _cut('[\u200b\u2060]');
-    return _cut('^\\s*(?:$number)');
+    // A table has a line between its cells.
+    return _cut('^\\s*(?:$number)(?:\\s*\\|\\s)?');
   }
 
   List<(String, InlineStyle)> get parts {
     _cut(_link);
-    // Without its number, a row of a table begins with the line between cells.
-    _cut(r'^[\s|]+|\s+$');
+    _cut(r'^\s+|\s+$');
     final parts = <(String, InlineStyle)>[];
     var from = 0;
     for (var i = 1; i <= _styles.length; i++) {
